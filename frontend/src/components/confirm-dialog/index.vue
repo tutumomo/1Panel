@@ -1,32 +1,31 @@
 <template>
-    <el-dialog v-model="submitVisible" :destroy-on-close="true" :close-on-click-modal="false" width="20%">
-        <template #header>
-            <div class="card-header">
-                <span>{{ header }}</span>
-            </div>
-        </template>
+    <DialogPro v-model="submitVisible" :title="header" size="mini" @close="onCancel">
         <div>
-            <span v-if="operationInfo" style="font-size: 12px">{{ operationInfo }}</span>
+            <span v-if="operationInfo" class="operation-info">{{ operationInfo }}</span>
+            <slot />
             <div :style="{ 'margin-top': operationInfo ? '10px' : '0px' }">
                 <span style="font-size: 12px">{{ $t('commons.msg.operateConfirm') }}</span>
                 <span style="font-size: 12px; color: red; font-weight: 500">'{{ submitInputInfo }}'</span>
             </div>
-            <el-input style="margin-top: 10px" v-model="submitInput"></el-input>
+            <el-input style="margin-top: 10px" v-model="submitInput">
+                <template #append>
+                    <AutoFillButton v-model="submitInput" :confirmation-text="submitInputInfo" :disabled="false" />
+                </template>
+            </el-input>
         </div>
         <template #footer>
-            <span class="dialog-footer">
-                <el-button @click="onCancel">
-                    {{ $t('commons.button.cancel') }}
-                </el-button>
-                <el-button type="primary" :disabled="submitInput !== submitInputInfo" @click="onConfirm">
-                    {{ $t('commons.button.confirm') }}
-                </el-button>
-            </span>
+            <el-button @click="onCancel">
+                {{ $t('commons.button.cancel') }}
+            </el-button>
+            <el-button type="primary" :disabled="submitInput !== submitInputInfo" @click="onConfirm">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 
 <script lang="ts" setup>
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
 import { ref } from 'vue';
 
 const header = ref();
@@ -65,3 +64,11 @@ defineExpose({
     acceptParams,
 });
 </script>
+
+<style scoped>
+.operation-info {
+    white-space: pre-line;
+    font-size: 12px;
+    line-height: 20px;
+}
+</style>

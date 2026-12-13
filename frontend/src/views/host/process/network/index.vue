@@ -1,97 +1,65 @@
 <template>
     <div>
         <FireRouter />
-        <LayoutContent :title="$t('menu.network')" v-loading="loading">
-            <template #toolbar>
-                <el-row>
-                    <el-col :span="24">
-                        <div style="width: 100%">
-                            <el-form-item style="float: right">
-                                <el-row :gutter="20">
-                                    <el-col :span="8">
-                                        <div class="search-button">
-                                            <el-input
-                                                typpe="number"
-                                                v-model.number="netSearch.processID"
-                                                clearable
-                                                @clear="search()"
-                                                suffix-icon="Search"
-                                                @keyup.enter="search()"
-                                                @change="search()"
-                                                :placeholder="$t('process.pid')"
-                                            ></el-input>
-                                        </div>
-                                    </el-col>
-                                    <el-col :span="8">
-                                        <div class="search-button">
-                                            <el-input
-                                                v-model.trim="netSearch.processName"
-                                                clearable
-                                                @clear="search()"
-                                                suffix-icon="Search"
-                                                @keyup.enter="search()"
-                                                @change="search()"
-                                                :placeholder="$t('process.processName')"
-                                            ></el-input>
-                                        </div>
-                                    </el-col>
-                                    <el-col :span="8">
-                                        <div class="search-button">
-                                            <el-input
-                                                type="number"
-                                                v-model.number="netSearch.port"
-                                                clearable
-                                                @clear="search()"
-                                                suffix-icon="Search"
-                                                @keyup.enter="search()"
-                                                @change="search()"
-                                                :placeholder="$t('commons.table.port')"
-                                            ></el-input>
-                                        </div>
-                                    </el-col>
-                                </el-row>
-                            </el-form-item>
-                        </div>
-                    </el-col>
-                </el-row>
+        <LayoutContent :title="$t('menu.network', 2)" v-loading="processStore.netLoading">
+            <template #rightToolBar>
+                <div class="network-toolbar w-full flex justify-end items-center gap-5">
+                    <el-select
+                        v-model="filters"
+                        :placeholder="$t('commons.table.status')"
+                        clearable
+                        multiple
+                        collapse-tags
+                        collapse-tags-tooltip
+                        :max-collapse-tags="2"
+                        @change="search()"
+                        class="network-toolbar__filter"
+                    >
+                        <el-option
+                            v-for="item in statusOptions"
+                            :key="item.value"
+                            :label="item.text"
+                            :value="item.value"
+                        />
+                    </el-select>
+                    <TableSearch
+                        class="network-toolbar__field"
+                        @search="search()"
+                        :placeholder="$t('process.pid')"
+                        v-model:searchName="processStore.netSearch.processID"
+                    />
+                    <TableSearch
+                        class="network-toolbar__field"
+                        @search="search()"
+                        :placeholder="$t('process.processName')"
+                        v-model:searchName="processStore.netSearch.processName"
+                    />
+                    <TableSearch
+                        class="network-toolbar__field"
+                        @search="search()"
+                        :placeholder="$t('commons.table.port')"
+                        v-model:searchName="processStore.netSearch.port"
+                    />
+                </div>
             </template>
+
             <template #main>
-                <ComplexTable :data="data" @sort-change="changeSort" @filter-change="changeFilter" ref="tableRef">
-                    <el-table-column :label="$t('commons.table.type')" fix prop="type"></el-table-column>
-                    <el-table-column :label="'PID'" fix prop="PID" max-width="60px" sortable></el-table-column>
-                    <el-table-column
-                        :label="$t('process.processName')"
-                        fix
-                        prop="name"
-                        min-width="120px"
-                    ></el-table-column>
-                    <el-table-column prop="localaddr" :label="$t('process.laddr')">
-                        <template #default="{ row }">
-                            <span>{{ row.localaddr.ip }}</span>
-                            <span v-if="row.localaddr.port > 0">:{{ row.localaddr.port }}</span>
+                <div class="network-table">
+                    <el-auto-resizer>
+                        <template #default="{ height, width }">
+                            <el-table-v2
+                                :fixed="isCompactTable"
+                                :columns="columns"
+                                :data="data"
+                                :width="width"
+                                :height="height"
+                                :scrollbar-always-on="isCompactTable"
+                                :sort-by="sortState"
+                                @column-sort="changeSort"
+                            />
                         </template>
-                    </el-table-column>
-                    <el-table-column prop="remoteaddr" :label="$t('process.raddr')">
-                        <template #default="{ row }">
-                            <span>{{ row.remoteaddr.ip }}</span>
-                            <span v-if="row.remoteaddr.port > 0">:{{ row.remoteaddr.port }}</span>
-                        </template>
-                    </el-table-column>
-                    <el-table-column
-                        prop="status"
-                        column-key="status"
-                        :label="$t('app.status')"
-                        :filters="[
-                            { text: 'LISTEN', value: 'LISTEN' },
-                            { text: 'ESTABLISHED', value: 'ESTABLISHED' },
-                            { text: 'TIME_WAIT', value: 'TIME_WAIT' },
-                            { text: 'CLOSE_WAIT', value: 'CLOSE_WAIT' },
-                            { text: 'NONE', value: 'NONE' },
-                        ]"
-                        :filter-method="filterStatus"
-                        :filtered-value="sortConfig.filters"
-                    ></el-table-column>
-                </ComplexTable>
+                    </el-auto-resizer>
+                </div>
             </template>
         </LayoutContent>
     </div>
@@ -99,131 +67,246 @@
 
 <script setup lang="ts">
 import FireRouter from '@/views/host/process/index.vue';
-import { ref, onMounted, onUnmounted, nextTick, reactive } from 'vue';
+import { ref, onMounted, onUnmounted, watch, h } from 'vue';
+import { ProcessStore } from '@/store';
+import { SortBy, TableV2SortOrder, ElIcon } from 'element-plus';
+import { Filter } from '@element-plus/icons-vue';
+import i18n from '@/lang';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+import { useMediaQuery } from '@vueuse/core';
 
-interface SortStatus {
-    prop: '';
-    order: '';
-    filters: [];
-}
-const sortConfig: SortStatus = {
-    prop: '',
-    order: '',
-    filters: [],
-};
+const statusOptions = [
+    { text: 'LISTEN', value: 'LISTEN' },
+    { text: 'ESTABLISHED', value: 'ESTABLISHED' },
+    { text: 'TIME_WAIT', value: 'TIME_WAIT' },
+    { text: 'CLOSE_WAIT', value: 'CLOSE_WAIT' },
+    { text: 'NONE', value: 'NONE' },
+];
 
-const netSearch = reactive({
-    type: 'net',
-    processID: undefined,
-    processName: '',
-    port: undefined,
-});
+const { currentNode } = useGlobalStore();
+const isCompactTable = useMediaQuery('(max-width: 1024px)');
+const processStore = ProcessStore();
+processStore.restoreSearchState();
+onActivated(() => processStore.restoreSearchState());
 
-let processSocket = ref(null) as unknown as WebSocket;
-const data = ref([]);
-const loading = ref(false);
-const tableRef = ref();
-const oldData = ref([]);
-
-const changeSort = ({ prop, order }) => {
-    sortConfig.prop = prop;
-    sortConfig.order = order;
-};
-
-const changeFilter = (filters: any) => {
-    if (filters.status && filters.status.length > 0) {
-        sortConfig.filters = filters.status;
-        data.value = filterByStatus();
-        sortTable();
-    } else {
-        data.value = oldData.value;
-        sortConfig.filters = [];
-        sortTable();
-    }
-};
-
-const isWsOpen = () => {
-    const readyState = processSocket && processSocket.readyState;
-    return readyState === 1;
-};
-const closeSocket = () => {
-    if (isWsOpen()) {
-        processSocket && processSocket.close();
-    }
-};
-
-const filterStatus = (value: string, row: any) => {
-    return row.status === value;
-};
-
-const onOpenProcess = () => {};
-const onMessage = (message: any) => {
-    let result: any[] = JSON.parse(message.data);
-    oldData.value = result;
-    data.value = filterByStatus();
-    sortTable();
-    loading.value = false;
-};
-
-const filterByStatus = () => {
-    if (sortConfig.filters.length > 0) {
-        const newData = oldData.value.filter((re: any) => {
-            return (sortConfig.filters as string[]).indexOf(re.status) > -1;
-        });
-        return newData;
-    } else {
-        return oldData.value;
-    }
-};
-
-const sortTable = () => {
-    if (sortConfig.prop != '' && sortConfig.order != '') {
-        nextTick(() => {
-            tableRef.value?.sort(sortConfig.prop, sortConfig.order);
-        });
-    }
-};
-
-const onerror = () => {};
-const onClose = () => {};
-
-const initProcess = () => {
-    let href = window.location.href;
-    let protocol = href.split('//')[0] === 'http:' ? 'ws' : 'wss';
-    let ipLocal = href.split('//')[1].split('/')[0];
-    processSocket = new WebSocket(`${protocol}://${ipLocal}/api/v1/process/ws`);
-    processSocket.onopen = onOpenProcess;
-    processSocket.onmessage = onMessage;
-    processSocket.onerror = onerror;
-    processSocket.onclose = onClose;
-    loading.value = true;
+const quickSearchName = (name: string) => {
+    processStore.netSearch.processID = undefined;
+    processStore.netSearch.processName = name;
+    processStore.netSearch.port = undefined;
     search();
-    sendMsg();
 };
 
-const sendMsg = () => {
-    setInterval(() => {
-        search();
-    }, 3000);
+const quickSearchPort = (port: number) => {
+    processStore.netSearch.processID = undefined;
+    processStore.netSearch.processName = '';
+    processStore.netSearch.port = port;
+    search();
+};
+
+const data = ref<any[]>([]);
+
+const sortState = ref<SortBy>({
+    key: 'PID',
+    order: TableV2SortOrder.ASC,
+});
+const filters = ref<string[]>(['LISTEN', 'ESTABLISHED']);
+
+const sortByNum = (a: any, b: any, prop: string): number => {
+    const aVal = parseFloat(a[prop]) || 0;
+    const bVal = parseFloat(b[prop]) || 0;
+    return aVal - bVal;
+};
+
+const columns = ref([
+    {
+        key: 'type',
+        title: i18n.global.t('commons.table.type'),
+        dataKey: 'type',
+        width: 220,
+    },
+    {
+        key: 'PID',
+        title: 'PID',
+        dataKey: 'PID',
+        width: 220,
+        sortable: true,
+        sortMethod: sortByNum,
+    },
+    {
+        key: 'name',
+        title: i18n.global.t('process.processName'),
+        dataKey: 'name',
+        width: 300,
+        cellRenderer: ({ rowData }) => {
+            return h('div', { class: 'flex items-center gap-1' }, [
+                h('span', { class: 'truncate', title: rowData.name }, rowData.name),
+                h(
+                    ElIcon,
+                    {
+                        class: 'cursor-pointer hover:text-primary ml-1 flex-shrink-0',
+                        size: 14,
+                        onClick: (e: Event) => {
+                            e.stopPropagation();
+                            quickSearchName(rowData.name);
+                        },
+                    },
+                    () => h(Filter),
+                ),
+            ]);
+        },
+    },
+    {
+        key: 'localaddr',
+        title: i18n.global.t('process.laddr'),
+        dataKey: 'localaddr',
+        width: 350,
+        cellRenderer: ({ rowData }) => {
+            const addr = rowData.localaddr;
+            const addrStr = addr?.ip ? `${addr.ip}${addr.port > 0 ? ':' + addr.port : ''}` : '';
+            const hasPort = addr?.port > 0;
+            return h('div', { class: 'flex items-center gap-1 min-w-0' }, [
+                h('span', { class: 'truncate', title: addrStr }, addrStr),
+                hasPort
+                    ? h(
+                          ElIcon,
+                          {
+                              class: 'cursor-pointer hover:text-primary ml-1',
+                              size: 12,
+                              onClick: (e: Event) => {
+                                  e.stopPropagation();
+                                  quickSearchPort(addr.port);
+                              },
+                          },
+                          () => h(Filter),
+                      )
+                    : null,
+            ]);
+        },
+    },
+    {
+        key: 'remoteaddr',
+        title: i18n.global.t('process.raddr'),
+        dataKey: 'remoteaddr',
+        width: 350,
+        cellRenderer: ({ rowData }) => {
+            const addr = rowData.remoteaddr;
+            const addrStr = addr?.ip ? `${addr.ip}${addr.port > 0 ? ':' + addr.port : ''}` : '';
+            return h('span', { class: 'truncate', title: addrStr }, addrStr);
+        },
+    },
+    {
+        key: 'status',
+        title: i18n.global.t('commons.table.status'),
+        dataKey: 'status',
+        width: 380,
+        cellRenderer: ({ rowData }) => rowData.status,
+    },
+]);
+
+watch(
+    [sortState, () => processStore.netData, filters],
+    ([newState, newData, newFilters]) => {
+        if (!newData?.length) {
+            data.value = [];
+            return;
+        }
+
+        let filtered = newData;
+        if (newFilters.length > 0) {
+            filtered = filtered.filter((row) => newFilters.includes(row.status));
+        }
+
+        const { key, order } = newState ?? {};
+        if (!key || !order) {
+            data.value = filtered;
+            return;
+        }
+
+        const currCol = columns.value.find((c) => c.key === key);
+        if (!currCol) {
+            data.value = filtered;
+            return;
+        }
+
+        const sortMethod = currCol.sortMethod ?? sortByNum;
+        data.value = filtered.slice().sort((a, b) => {
+            const res = (sortMethod as any)(a, b, currCol.dataKey);
+            return order === TableV2SortOrder.ASC ? res : -res;
+        });
+    },
+    { immediate: true },
+);
+
+const changeSort = ({ key, order }) => {
+    if (!order) order = TableV2SortOrder.ASC;
+    sortState.value = { key, order };
 };
 
 const search = () => {
-    if (isWsOpen()) {
-        if (typeof netSearch.processID === 'string') {
-            netSearch.processID = undefined;
-        }
-        if (typeof netSearch.port === 'string') {
-            netSearch.port = undefined;
-        }
-        processSocket.send(JSON.stringify(netSearch));
-    }
+    processStore.sendNetMessage();
 };
 
 onMounted(() => {
-    initProcess();
+    processStore.connect(currentNode.value);
+    const initialDelay = processStore.netData.length > 0 ? 500 : 0;
+    processStore.startPolling('net', 3000, initialDelay);
 });
 
 onUnmounted(() => {
-    closeSocket();
+    processStore.stopPolling();
+    processStore.disconnect();
 });
 </script>
+
+<style scoped lang="scss">
+.network-toolbar {
+    min-width: 0;
+}
+
+.network-toolbar__filter {
+    width: 300px;
+}
+
+.network-table {
+    width: 100%;
+    min-width: 0;
+    height: 900px;
+    overflow: hidden;
+}
+
+@media only screen and (max-width: 1024px) {
+    .network-toolbar {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 12px;
+    }
+
+    .network-toolbar__filter,
+    .network-toolbar__field {
+        width: auto;
+        min-width: 0;
+        max-width: 300px;
+        flex: 1 1 220px;
+    }
+
+    .network-toolbar__field {
+        :deep(.search-button) {
+            width: 100%;
+        }
+    }
+
+    .network-table {
+        height: clamp(420px, calc(100vh - 260px), 900px);
+        height: clamp(420px, calc(100dvh - 260px), 900px);
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .network-toolbar__filter,
+    .network-toolbar__field {
+        width: 100%;
+        max-width: none;
+        flex-basis: 100%;
+    }
+}
+</style>

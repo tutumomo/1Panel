@@ -1,12 +1,5 @@
 <template>
-    <el-dialog
-        v-model="open"
-        :title="$t('ssl.apply')"
-        :destroy-on-close="true"
-        :close-on-click-modal="false"
-        width="50%"
-        :before-close="handleClose"
-    >
+    <DialogPro v-model="open" :title="$t('ssl.apply')" size="large" @close="handleClose">
         <div v-if="loading">
             <el-alert type="info" :closable="false" center>{{ $t('ssl.getDnsResolve') }}</el-alert>
         </div>
@@ -18,13 +11,13 @@
                 <el-table-column prop="resolve" :label="$t('ssl.resolveDomain')">
                     <template #default="{ row }">
                         <span>{{ row.resolve }}</span>
-                        <CopyButton :content="row.value" type="icon" />
+                        <CopyButton :content="row.resolve" />
                     </template>
                 </el-table-column>
                 <el-table-column prop="value" :label="$t('ssl.value')">
                     <template #default="{ row }">
                         <span>{{ row.value }}</span>
-                        <CopyButton :content="row.value" type="icon" />
+                        <CopyButton :content="row.value" />
                     </template>
                 </el-table-column>
                 <el-table-column :label="$t('commons.table.type')">TXT</el-table-column>
@@ -34,17 +27,17 @@
         <template #footer>
             <span class="dialog-footer">
                 <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="submit()" :disabled="loading">
+                <el-button v-permission="'website_cert_manage'" type="primary" @click="submit()" :disabled="loading">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 
 <script lang="ts" setup>
 import { Website } from '@/api/interface/website';
-import { GetDnsResolve, ObtainSSL } from '@/api/modules/website';
+import { getDnsResolve, obtainSSL } from '@/api/modules/website';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { ref } from 'vue';
@@ -67,19 +60,13 @@ const acceptParams = async (props: RenewProps) => {
     open.value = true;
     dnsResolve.value = [];
     sslID.value = props.ssl.id;
-    getDnsResolve(props.ssl);
+    getDnsResolveRes(props.ssl);
 };
 
-const getDnsResolve = async (row: Website.SSL) => {
+const getDnsResolveRes = async (row: Website.SSL) => {
     loading.value = true;
-
-    let domains = [row.primaryDomain];
-    if (row.domains != '') {
-        let otherDomains = row.domains.split(',');
-        domains = domains.concat(otherDomains);
-    }
     try {
-        const res = await GetDnsResolve({ acmeAccountId: row.acmeAccountId, domains: domains });
+        const res = await getDnsResolve({ acmeAccountId: row.acmeAccountId, websiteSSLId: row.id });
         if (res.data) {
             dnsResolve.value = res.data;
         }
@@ -89,7 +76,7 @@ const getDnsResolve = async (row: Website.SSL) => {
 };
 
 const submit = () => {
-    ObtainSSL({ ID: sslID.value })
+    obtainSSL({ ID: sslID.value })
         .then(() => {
             MsgSuccess(i18n.global.t('ssl.applyStart'));
             handleClose();

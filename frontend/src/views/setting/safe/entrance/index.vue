@@ -1,56 +1,38 @@
 <template>
-    <div>
-        <el-drawer v-model="drawerVisible" :destroy-on-close="true" :close-on-click-modal="false" size="30%">
-            <template #header>
-                <DrawerHeader :header="$t('setting.entrance')" :back="handleClose" />
-            </template>
-            <el-form
-                ref="formRef"
-                label-position="top"
-                :model="form"
-                @submit.prevent
-                v-loading="loading"
-                :rules="rules"
-            >
-                <el-row type="flex" justify="center">
-                    <el-col :span="22">
-                        <el-form-item :label="$t('setting.entrance')" prop="securityEntrance">
-                            <el-input clearable v-model="form.securityEntrance">
-                                <template #append>
-                                    <el-button @click="random">{{ $t('setting.randomGenerate') }}</el-button>
-                                </template>
-                            </el-input>
-                            <span class="input-help">
-                                {{ $t('setting.entranceInputHelper') }}
-                            </span>
-                        </el-form-item>
-                        <el-form-item>
-                            <el-checkbox v-model="show" :label="$t('setting.showEntrance')" />
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-            </el-form>
-            <template #footer>
-                <span class="dialog-footer">
-                    <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                    <el-button :disabled="loading" type="primary" @click="submitEntrance(formRef)">
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
+    <DrawerPro v-model="drawerVisible" :header="$t('setting.entrance')" @close="handleClose" size="small">
+        <el-form ref="formRef" label-position="top" :model="form" @submit.prevent v-loading="loading" :rules="rules">
+            <el-form-item :label="$t('setting.entrance')" prop="securityEntrance">
+                <el-input clearable v-model="form.securityEntrance">
+                    <template #append>
+                        <el-button @click="random">{{ $t('setting.randomGenerate') }}</el-button>
+                    </template>
+                </el-input>
+                <span class="input-help">
+                    {{ $t('setting.entranceInputHelper') }}
                 </span>
-            </template>
-        </el-drawer>
-    </div>
+            </el-form-item>
+            <el-form-item>
+                <el-checkbox v-model="show" :label="$t('setting.showEntrance')" />
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
+            <el-button :disabled="loading" type="primary" @click="submitEntrance(formRef)">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
+        </template>
+    </DrawerPro>
 </template>
 <script lang="ts" setup>
 import { reactive, ref } from 'vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { updateSetting } from '@/api/modules/setting';
-import { GlobalStore } from '@/store';
-import { getRandomStr } from '@/utils/util';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+import { getRandomStr } from '@/utils/id';
 import { FormInstance } from 'element-plus';
-import DrawerHeader from '@/components/drawer-header/index.vue';
-const globalStore = GlobalStore();
+import { clearDashboardCacheByPrefix } from '@/utils/dashboardCache';
+const { entrance, showEntranceWarn } = useGlobalStore();
 
 const emit = defineEmits<{ (e: 'search'): void }>();
 
@@ -72,7 +54,7 @@ const rules = reactive({
 
 function checkSecurityEntrance(rule: any, value: any, callback: any) {
     if (form.securityEntrance !== '') {
-        const reg = /^[A-Za-z0-9]{6,10}$/;
+        const reg = /^[A-Za-z0-9]{5,116}$/;
         if (!reg.test(form.securityEntrance)) {
             return callback(new Error(i18n.global.t('setting.entranceError')));
         }
@@ -82,7 +64,7 @@ function checkSecurityEntrance(rule: any, value: any, callback: any) {
 
 const acceptParams = (params: DialogProps): void => {
     form.securityEntrance = params.securityEntrance;
-    show.value = globalStore.showEntranceWarn;
+    show.value = showEntranceWarn.value;
     drawerVisible.value = true;
 };
 
@@ -101,8 +83,9 @@ const submitEntrance = async (formEl: FormInstance | undefined) => {
         loading.value = true;
         await updateSetting(param)
             .then(() => {
-                globalStore.setShowEntranceWarn(show.value);
-                globalStore.entrance = form.securityEntrance;
+                clearDashboardCacheByPrefix(['safeStatus']);
+                showEntranceWarn.value = show.value;
+                entrance.value = form.securityEntrance;
                 loading.value = false;
                 drawerVisible.value = false;
                 MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));

@@ -1,32 +1,48 @@
 <template>
     <div>
-        <div class="app-status tool-status" v-if="data.isExist">
+        <div class="app-status" v-if="data.isExist">
             <el-card>
-                <div>
-                    <el-tag effect="dark" type="success">{{ 'Supervisor' }}</el-tag>
-                    <Status class="status-content" :key="data.status" :status="data.status"></Status>
-                    <el-tag class="status-content">{{ $t('app.version') }}:{{ data.version }}</el-tag>
-                    <span class="buttons" v-if="!data.init">
-                        <el-button type="primary" v-if="data.status != 'running'" link @click="onOperate('start')">
-                            {{ $t('app.start') }}
+                <div class="flex w-full flex-col gap-4 md:flex-row">
+                    <div class="flex flex-wrap gap-4 ml-3">
+                        <el-tag effect="dark" type="success">{{ 'Supervisor' }}</el-tag>
+                        <Status class="mt-0.5" :key="data.status" :status="data.status"></Status>
+                        <el-tag>{{ $t('app.version') }}: {{ $t('commons.colon') }}{{ data.version }}</el-tag>
+                    </div>
+                    <div class="mt-0.5" v-if="!data.init">
+                        <el-button
+                            v-permission
+                            v-node-admin
+                            type="primary"
+                            v-if="data.status != 'running'"
+                            link
+                            @click="onOperate('start')"
+                        >
+                            {{ $t('commons.operate.start') }}
                         </el-button>
-                        <el-button type="primary" v-if="data.status == 'running'" link @click="onOperate('stop')">
-                            {{ $t('app.stop') }}
+                        <el-button
+                            v-permission
+                            v-node-admin
+                            type="primary"
+                            v-if="data.status == 'running'"
+                            link
+                            @click="onOperate('stop')"
+                        >
+                            {{ $t('commons.operate.stop') }}
                         </el-button>
                         <el-divider direction="vertical" />
-                        <el-button type="primary" link @click="onOperate('restart')">
-                            {{ $t('app.restart') }}
+                        <el-button v-permission v-node-admin type="primary" link @click="onOperate('restart')">
+                            {{ $t('commons.button.restart') }}
                         </el-button>
                         <el-divider direction="vertical" />
-                        <el-button type="primary" link @click="setting">
+                        <el-button v-permission v-node-admin type="primary" link @click="setting">
                             {{ $t('commons.button.set') }}
                         </el-button>
-                    </span>
-                    <span class="buttons" v-else>
-                        <el-button type="primary" link @click="init">
+                    </div>
+                    <div class="mt-0.5" v-else>
+                        <el-button v-permission v-node-admin type="primary" link @click="init">
                             {{ $t('commons.button.init') }}
                         </el-button>
-                    </span>
+                    </div>
                 </div>
             </el-card>
         </div>
@@ -38,17 +54,33 @@
         >
             <template #main>
                 <div class="app-warn">
-                    <div>
-                        <span v-if="!data.isExist">{{ $t('tool.supervisor.notSupport') }}</span>
-                        <span v-else-if="!data.ctlExist">{{ $t('tool.supervisor.notSupportCrl') }}</span>
-                        <span v-else-if="data.init">{{ $t('tool.supervisor.initHelper') }}</span>
-                        <span @click="toDoc()" v-if="!data.isExist || !data.ctlExist">
+                    <div class="flex flex-col gap-2 items-center justify-center w-full sm:flex-row">
+                        <template v-if="!data.isExist">
+                            <span>{{ $t('tool.supervisor.notSupport') }}</span>
+                        </template>
+
+                        <template v-else-if="!data.ctlExist">
+                            <span>{{ $t('tool.supervisor.notSupportCtl') }}</span>
+                        </template>
+
+                        <template v-else-if="data.init">
+                            <span>{{ $t('tool.supervisor.initHelper') }}</span>
+                            <span class="flex items-center justify-center gap-0.5" @click="toDoc()">
+                                <el-icon><Position /></el-icon>
+                                {{ $t('commons.button.helpDoc') }}
+                            </span>
+                        </template>
+                        <span
+                            @click="toLibrary()"
+                            v-if="!data.isExist || !data.ctlExist"
+                            class="flex items-center justify-center gap-0.5"
+                        >
                             <el-icon><Position /></el-icon>
                             {{ $t('firewall.quickJump') }}
                         </span>
-                        <div>
-                            <img alt="" src="@/assets/images/no_app.svg" />
-                        </div>
+                    </div>
+                    <div>
+                        <img alt="" src="@/assets/images/no_app.svg" />
                     </div>
                 </div>
             </template>
@@ -57,7 +89,7 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { GetSupervisorStatus, OperateSupervisor } from '@/api/modules/host-tool';
+import { getSupervisorStatus, operateSupervisor } from '@/api/modules/host-tool';
 import { onMounted, reactive, ref } from 'vue';
 import Status from '@/components/status/index.vue';
 import { ElMessageBox } from 'element-plus';
@@ -65,6 +97,10 @@ import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { HostTool } from '@/api/interface/host-tool';
 import InitPage from './init/index.vue';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+import { routerToNameWithQuery } from '@/utils/router';
+
+const { docsUrl } = useGlobalStore();
 
 let operateReq = reactive({
     installId: 0,
@@ -88,8 +124,12 @@ const setting = () => {
     em('setting', true);
 };
 
-const toDoc = async () => {
-    window.open('https://1panel.cn/docs/user_manual/hosts/supervisor/', '_blank', 'noopener,noreferrer');
+const toLibrary = () => {
+    routerToNameWithQuery('Library', { uncached: 'true' });
+};
+
+const toDoc = () => {
+    window.open(docsUrl.value + '/user_manual/toolbox/supervisor/', '_blank', 'noopener,noreferrer');
 };
 
 const init = async () => {
@@ -100,8 +140,8 @@ const onOperate = async (operation: string) => {
     em('update:maskShow', false);
     operateReq.operate = operation;
     ElMessageBox.confirm(
-        i18n.global.t('tool.supervisor.operatorHelper', ['Supervisor', i18n.global.t('app.' + operation)]),
-        i18n.global.t('app.' + operation),
+        i18n.global.t('tool.supervisor.operatorHelper', ['Supervisor', i18n.global.t('commons.operate.' + operation)]),
+        i18n.global.t('commons.operate.' + operation),
         {
             confirmButtonText: i18n.global.t('commons.button.confirm'),
             cancelButtonText: i18n.global.t('commons.button.cancel'),
@@ -110,7 +150,7 @@ const onOperate = async (operation: string) => {
     )
         .then(() => {
             em('update:loading', true);
-            OperateSupervisor(operation)
+            operateSupervisor(operation)
                 .then(() => {
                     em('update:maskShow', true);
                     getStatus();
@@ -130,9 +170,9 @@ const getStatus = async () => {
     try {
         loading.value = true;
         em('update:loading', true);
-        const res = await GetSupervisorStatus();
+        const res = await getSupervisorStatus();
         if (res.data.config) {
-            data.value = res.data.config as HostTool.Supersivor;
+            data.value = res.data.config as HostTool.Supervisor;
         }
 
         const status = {

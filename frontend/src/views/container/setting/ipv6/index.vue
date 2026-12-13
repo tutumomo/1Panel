@@ -1,15 +1,6 @@
 <template>
     <div>
-        <el-drawer
-            v-model="drawerVisible"
-            :destroy-on-close="true"
-            :close-on-click-modal="false"
-            @close="handleClose"
-            size="30%"
-        >
-            <template #header>
-                <DrawerHeader header="IPv6" :back="handleClose" />
-            </template>
+        <DrawerPro v-model="drawerVisible" header="IPv6" @close="handleClose" size="small">
             <el-alert class="common-prompt" :closable="false" type="warning">
                 <template #default>
                     <span class="input-help">
@@ -27,37 +18,31 @@
             </el-alert>
 
             <el-form :model="form" ref="formRef" :rules="rules" v-loading="loading" label-position="top">
-                <el-row type="flex" justify="center">
-                    <el-col :span="22">
-                        <el-form-item prop="fixedCidrV6" :label="$t('container.subnet')">
-                            <el-input v-model="form.fixedCidrV6" />
-                            <span class="input-help">{{ $t('container.ipv6CidrHelper') }}</span>
-                        </el-form-item>
-                        <el-form-item>
-                            <el-checkbox v-model="showMore" :label="$t('app.advanced')" />
-                        </el-form-item>
-                        <div v-if="showMore">
-                            <el-form-item prop="ip6Tables" label="ip6tables">
-                                <el-switch v-model="form.ip6Tables"></el-switch>
-                                <span class="input-help">{{ $t('container.ipv6TablesHelper') }}</span>
-                            </el-form-item>
-                            <el-form-item prop="experimental" label="experimental">
-                                <el-switch v-model="form.experimental"></el-switch>
-                                <span class="input-help">{{ $t('container.experimentalHelper') }}</span>
-                            </el-form-item>
-                        </div>
-                    </el-col>
-                </el-row>
+                <el-form-item prop="fixedCidrV6" :label="$t('container.subnet')">
+                    <el-input v-model="form.fixedCidrV6" />
+                    <span class="input-help">{{ $t('container.ipv6CidrHelper') }}</span>
+                </el-form-item>
+                <el-form-item>
+                    <el-checkbox v-model="showMore" :label="$t('app.advanced')" />
+                </el-form-item>
+                <div v-if="showMore">
+                    <el-form-item prop="ip6Tables" label="ip6tables">
+                        <el-switch v-model="form.ip6Tables"></el-switch>
+                        <span class="input-help">{{ $t('container.ipv6TablesHelper') }}</span>
+                    </el-form-item>
+                    <el-form-item prop="experimental" label="experimental">
+                        <el-switch v-model="form.experimental"></el-switch>
+                        <span class="input-help">{{ $t('container.experimentalHelper') }}</span>
+                    </el-form-item>
+                </div>
             </el-form>
             <template #footer>
-                <span class="dialog-footer">
-                    <el-button @click="handleClose">{{ $t('commons.button.cancel') }}</el-button>
-                    <el-button :disabled="loading" type="primary" @click="onSave(formRef)">
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
+                <el-button @click="handleClose">{{ $t('commons.button.cancel') }}</el-button>
+                <el-button :disabled="loading" type="primary" @click="onSave(formRef)">
+                    {{ $t('commons.button.confirm') }}
+                </el-button>
             </template>
-        </el-drawer>
+        </DrawerPro>
 
         <ConfirmDialog ref="confirmDialogRef" @confirm="onSubmitSave"></ConfirmDialog>
     </div>
@@ -68,14 +53,15 @@ import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { FormInstance } from 'element-plus';
 import { updateIpv6Option } from '@/api/modules/container';
-import DrawerHeader from '@/components/drawer-header/index.vue';
-import { checkIpV6 } from '@/utils/util';
+import { checkIpV6 } from '@/utils/validate';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+const { docsUrl } = useGlobalStore();
 
 const loading = ref();
 const drawerVisible = ref();
 const confirmDialogRef = ref();
 const formRef = ref();
-const showMore = ref(false);
+const showMore = ref(true);
 
 interface DialogProps {
     fixedCidrV6: string;
@@ -107,7 +93,7 @@ function checkFixedCidrV6(rule: any, value: any, callback: any) {
 }
 
 const toDoc = () => {
-    window.open('https://1panel.cn/docs/user_manual/containers/setting/', '_blank', 'noopener,noreferrer');
+    window.open(docsUrl.value + '/user_manual/containers/setting/', '_blank', 'noopener,noreferrer');
 };
 
 const emit = defineEmits<{ (e: 'search'): void }>();
@@ -125,7 +111,7 @@ const onSave = async (formEl: FormInstance | undefined) => {
         if (!valid) return;
         let params = {
             header: i18n.global.t('database.confChange'),
-            operationInfo: i18n.global.t('database.restartNowHelper'),
+            operationInfo: i18n.global.t('container.restartHelper'),
             submitInputInfo: i18n.global.t('database.restartNow'),
         };
         confirmDialogRef.value!.acceptParams(params);

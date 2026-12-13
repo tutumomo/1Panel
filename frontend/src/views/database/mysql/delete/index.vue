@@ -1,10 +1,5 @@
 <template>
-    <el-dialog
-        v-model="dialogVisible"
-        :title="$t('commons.button.delete') + ' - ' + dbName"
-        width="30%"
-        :close-on-click-modal="false"
-    >
+    <DialogPro v-model="open" :title="$t('commons.button.delete') + ' - ' + dbName" size="small">
         <el-form ref="deleteForm" v-loading="loading" @submit.prevent>
             <el-form-item>
                 <el-checkbox v-model="deleteReq.forceDelete" :label="$t('app.forceDelete')" />
@@ -24,22 +19,25 @@
                     <span style="font-size: 12px; color: red; font-weight: 500">{{ dbName }}</span>
                     <span style="font-size: 12px">{{ $t('database.deleteHelper') }}</span>
                 </div>
-                <el-input v-model="deleteInfo" :placeholder="dbName"></el-input>
+                <el-input v-model="deleteInfo" :placeholder="dbName">
+                    <template #append>
+                        <AutoFillButton v-model="deleteInfo" :confirmation-text="dbName" :disabled="loading" />
+                    </template>
+                </el-input>
             </el-form-item>
         </el-form>
         <template #footer>
-            <span class="dialog-footer">
-                <el-button @click="dialogVisible = false" :disabled="loading">
-                    {{ $t('commons.button.cancel') }}
-                </el-button>
-                <el-button type="primary" @click="submit" :disabled="deleteInfo != dbName || loading">
-                    {{ $t('commons.button.confirm') }}
-                </el-button>
-            </span>
+            <el-button @click="open = false" :disabled="loading">
+                {{ $t('commons.button.cancel') }}
+            </el-button>
+            <el-button type="primary" @click="submit" :disabled="deleteInfo != dbName || loading">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 <script lang="ts" setup>
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
 import { FormInstance } from 'element-plus';
 import { ref } from 'vue';
 import i18n from '@/lang';
@@ -53,7 +51,7 @@ let deleteReq = ref({
     deleteBackup: false,
     forceDelete: false,
 });
-let dialogVisible = ref(false);
+let open = ref(false);
 let loading = ref(false);
 let deleteInfo = ref('');
 let dbName = ref('');
@@ -78,7 +76,7 @@ const acceptParams = async (prop: DialogProps) => {
     };
     dbName.value = prop.name;
     deleteInfo.value = '';
-    dialogVisible.value = true;
+    open.value = true;
 };
 
 const submit = async () => {
@@ -88,7 +86,7 @@ const submit = async () => {
             loading.value = false;
             emit('search');
             MsgSuccess(i18n.global.t('commons.msg.deleteSuccess'));
-            dialogVisible.value = false;
+            open.value = false;
         })
         .catch(() => {
             loading.value = false;

@@ -1,13 +1,10 @@
 <template>
-    <el-drawer :close-on-click-modal="false" v-model="open" size="50%">
-        <template #header>
-            <DrawerHeader :header="$t('ssl.organizationDetail')" :back="handleClose" />
-        </template>
+    <DrawerPro v-model="open" :header="$t('ssl.organizationDetail')" @close="handleClose" size="normal">
         <div v-loading="loading">
             <el-radio-group v-model="curr">
-                <el-radio-button label="detail">{{ $t('ssl.organizationDetail') }}</el-radio-button>
-                <el-radio-button label="ssl">csr</el-radio-button>
-                <el-radio-button label="key">{{ $t('ssl.key') }}</el-radio-button>
+                <el-radio-button value="detail">{{ $t('ssl.organizationDetail') }}</el-radio-button>
+                <el-radio-button value="ssl">{{ $t('ssl.ssl') }}</el-radio-button>
+                <el-radio-button value="key">{{ $t('ssl.key') }}</el-radio-button>
             </el-radio-group>
             <div v-if="curr === 'detail'" class="mt-5">
                 <el-descriptions border :column="1">
@@ -35,30 +32,24 @@
                 </el-descriptions>
             </div>
             <div v-else-if="curr === 'ssl'" class="mt-5">
-                <el-input v-model="ca.csr" :autosize="{ minRows: 15, maxRows: 30 }" type="textarea" id="textArea" />
+                <el-input v-model="ca.csr" :rows="15" type="textarea" id="textArea" />
                 <div>
                     <br />
-                    <CopyButton :content="ca.csr" />
+                    <CopyButton :content="ca.csr" :isIcon="false" />
                 </div>
             </div>
             <div v-else class="mt-5">
-                <el-input
-                    v-model="ca.privateKey"
-                    :autosize="{ minRows: 15, maxRows: 30 }"
-                    type="textarea"
-                    id="textArea"
-                />
+                <el-input v-model="ca.privateKey" :rows="15" type="textarea" id="textArea" />
                 <div>
                     <br />
-                    <CopyButton :content="ca.privateKey" />
+                    <CopyButton :content="ca.privateKey" :isIcon="false" />
                 </div>
             </div>
         </div>
-    </el-drawer>
+    </DrawerPro>
 </template>
 <script lang="ts" setup>
-import DrawerHeader from '@/components/drawer-header/index.vue';
-import { GetCA } from '@/api/modules/website';
+import { getCA } from '@/api/modules/website';
 import { ref } from 'vue';
 
 const open = ref(false);
@@ -80,7 +71,7 @@ const acceptParams = (caID: number) => {
 };
 
 const get = async () => {
-    const res = await GetCA(id.value);
+    const res = await getCA(id.value);
     ca.value = res.data;
 };
 

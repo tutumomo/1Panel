@@ -1,134 +1,198 @@
 <template>
-    <div>
-        <div class="login-background">
-            <div class="login-wrapper">
-                <div :class="screenWidth > 1110 ? 'left inline-block' : ''">
-                    <div class="login-title">
-                        <span>{{ $t('commons.login.title') }}</span>
-                    </div>
-                    <img src="@/assets/images/1panel-login.png" alt="" v-if="screenWidth > 1110" />
+    <div class="flex items-center justify-center min-h-screen relative bg-gray-100">
+        <div class="absolute inset-0 bg-cover bg-center bg-no-repeat" :style="backgroundStyle"></div>
+        <div
+            v-if="externalLoginPending"
+            v-loading="true"
+            class="absolute inset-0 z-20 bg-gray-100"
+            aria-busy="true"
+        ></div>
+        <div
+            v-show="!externalLoginPending"
+            :style="{ opacity: backgroundOpacity, width: containerWidth, height: containerHeight }"
+            class="bg-white shadow-lg relative z-10 border border-gray-200 flex overflow-hidden"
+            id="login-container"
+        >
+            <div class="grid items-stretch w-full" :style="loginGridStyle">
+                <div
+                    v-if="showLogo"
+                    class="relative flex justify-center overflow-hidden"
+                    :style="{ height: containerHeight }"
+                    :aria-busy="imageStatus === 'loading'"
+                >
+                    <Transition name="login-image-placeholder">
+                        <div
+                            v-if="imageStatus !== 'loaded'"
+                            class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center"
+                            role="status"
+                        >
+                            <el-icon
+                                class="login-image-loading"
+                                :class="{ 'is-loading': imageStatus === 'loading' }"
+                                :size="18"
+                                color="var(--el-text-color-placeholder)"
+                                aria-hidden="true"
+                            >
+                                <Loading v-if="imageStatus === 'loading'" />
+                                <Picture v-else />
+                            </el-icon>
+                            <template v-if="imageStatus === 'error'">
+                                <span class="text-sm text-[var(--el-text-color-secondary)]">
+                                    {{ $t('commons.login.imageLoadError') }}
+                                </span>
+                                <span class="text-xs text-[var(--el-text-color-placeholder)] max-w-80">
+                                    {{ $t('commons.login.imageLoadErrorHint') }}
+                                </span>
+                            </template>
+                        </div>
+                    </Transition>
+                    <img
+                        v-if="loginImageSrc"
+                        :src="loginImageSrc"
+                        :style="{ opacity: imageStatus === 'loaded' ? 1 : 0 }"
+                        class="login-image relative max-w-full max-h-full object-cover bg-cover bg-center"
+                        alt="1panel"
+                        @load="onImgLoad"
+                        @error="imageStatus = 'error'"
+                    />
                 </div>
-                <div :class="screenWidth > 1110 ? 'right inline-block' : ''">
-                    <div class="login-container">
-                        <LoginForm ref="loginRef"></LoginForm>
-                    </div>
+                <div :class="loginFormClass">
+                    <LoginForm
+                        ref="loginRef"
+                        @external-login-ready="externalLoginPending = false"
+                        @theme-ready="loadImages"
+                    ></LoginForm>
                 </div>
             </div>
         </div>
     </div>
 </template>
 
-<script setup lang="ts" name="login">
-import { checkIsSafety } from '@/api/modules/auth';
+<script setup lang="ts">
 import LoginForm from './components/login-form.vue';
 import { ref, onMounted } from 'vue';
-import router from '@/routers';
-import { GlobalStore } from '@/store';
+import { Loading, Picture } from '@element-plus/icons-vue';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+import { hasExternalLoginTicket } from '@/utils/external-login';
+defineOptions({ name: 'Login' });
+const { entrance, isEnterprise, themeConfig } = useGlobalStore();
+const backgroundOpacity = ref(1);
+const defaultLoginImage = new URL('@/assets/images/1panel-login.jpg', import.meta.url).href;
+const defaultEnterpriseLoginImage = new URL('@/assets/images/1panel-login-enterprise.png', import.meta.url).href;
+const defaultLoginBgImage = new URL('@/assets/images/1panel-login-bg.jpg', import.meta.url).href;
+const loginImageSrc = ref('');
+const backgroundStyle = ref<{ backgroundImage?: string; backgroundColor?: string }>({});
+const imageStatus = ref<'loading' | 'loaded' | 'error'>('loading');
+const currentDefaultLoginImage = computed(() => (isEnterprise.value ? defaultEnterpriseLoginImage : defaultLoginImage));
 
-const globalStore = GlobalStore();
+const externalLoginPending = ref(hasExternalLoginTicket());
 
-const screenWidth = ref(null);
+function onImgLoad() {
+    imageStatus.value = 'loaded';
+}
+const mySafetyCode = defineProps({
+    code: {
+        type: String,
+        default: '',
+    },
+});
 
 const getStatus = async () => {
-    const res = await checkIsSafety(globalStore.entrance);
-    if (res.data === 'unpass') {
-        router.replace({ name: 'entrance' });
+    let code = mySafetyCode.code;
+    if (code != '') {
+        entrance.value = code;
     }
 };
 
-onMounted(() => {
-    getStatus();
-    screenWidth.value = document.body.clientWidth;
-    window.onresize = () => {
-        return (() => {
-            screenWidth.value = document.body.clientWidth;
-        })();
+const loadImages = () => {
+    const { loginImage, loginBackground, loginBgType } = themeConfig.value;
+    imageStatus.value = 'loading';
+    loginImageSrc.value =
+        loginImage === 'loginImage'
+            ? `/api/v2/images/loginImage?t=${Date.now()}`
+            : loginImage || currentDefaultLoginImage.value;
+    if (loginBgType === 'color') {
+        backgroundStyle.value = {
+            backgroundColor: loginBackground,
+        };
+        return;
+    }
+    let url = defaultLoginBgImage;
+    if (loginBgType === 'image' && loginBackground) {
+        url =
+            loginBackground === 'loginBackground' ? `/api/v2/images/loginBackground?t=${Date.now()}` : loginBackground;
+    }
+    const img = new Image();
+    img.onload = () => {
+        backgroundStyle.value = {
+            backgroundImage: `url(${url})`,
+        };
     };
+    img.onerror = () => {
+        backgroundStyle.value = {
+            backgroundImage: `url(${defaultLoginBgImage})`,
+        };
+    };
+    img.src = url;
+};
+
+onMounted(getStatus);
+
+const FIXED_WIDTH = 1000;
+const FIXED_HEIGHT = 415;
+const useWindowSize = () => {
+    const width = ref(window.innerWidth);
+    const height = ref(window.innerHeight);
+
+    const updateSize = () => {
+        width.value = window.innerWidth;
+        height.value = window.innerHeight;
+    };
+
+    onMounted(() => window.addEventListener('resize', updateSize));
+    onUnmounted(() => window.removeEventListener('resize', updateSize));
+
+    return { width, height };
+};
+const { width } = useWindowSize();
+const showLogo = computed(() => width.value >= FIXED_WIDTH);
+const containerWidth = computed(() => `${FIXED_WIDTH}px`);
+const containerHeight = computed(() => `${FIXED_HEIGHT}px`);
+const loginGridStyle = computed(() => ({
+    gridTemplateColumns: showLogo.value ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+}));
+const loginFormClass = computed(() => {
+    return showLogo.value
+        ? 'flex items-center justify-center p-4 min-w-0'
+        : 'flex items-center justify-center p-4 w-full min-w-0';
 });
 </script>
 
 <style scoped lang="scss">
-@mixin login-center {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+.login-image {
+    transition: opacity 200ms ease;
 }
 
-.login-background {
-    height: 100vh;
-    background: url(@/assets/images/1panel-login-bg.png) no-repeat,
-        radial-gradient(153.25% 257.2% at 118.99% 181.67%, rgba(50, 132, 255, 0.2) 0%, rgba(82, 120, 255, 0) 100%)
-            /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */,
-        radial-gradient(123.54% 204.83% at 25.87% 195.17%, rgba(111, 76, 253, 0.15) 0%, rgba(122, 76, 253, 0) 78.85%)
-            /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */,
-        linear-gradient(0deg, rgba(0, 94, 235, 0.03), rgba(0, 94, 235, 0.03)),
-        radial-gradient(109.58% 109.58% at 31.53% -36.58%, rgba(0, 94, 235, 0.3) 0%, rgba(0, 94, 235, 0) 100%)
-            /* warning: gradient uses a rotation that is not supported by CSS and may not behave as expected */,
-        rgba(0, 57, 142, 0.05);
+.login-image-loading {
+    opacity: 0.5;
+}
 
-    .login-wrapper {
-        padding-top: 8%;
-        width: 80%;
-        margin: 0 auto;
-        // @media only screen and (max-width: 1440px) {
-        //     width: 100%;
-        //     padding-top: 6%;
-        // }
-        .left {
-            vertical-align: middle;
-            text-align: right;
-            width: 60%;
-            img {
-                object-fit: contain;
-                width: 100%;
-                @media only screen and (min-width: 1440px) {
-                    width: 85%;
-                }
-            }
-        }
-        .right {
-            vertical-align: middle;
-            width: 40%;
-        }
+.login-image-placeholder-leave-active {
+    transition: opacity 200ms ease;
+}
+
+.login-image-placeholder-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-image,
+    .login-image-placeholder-leave-active {
+        transition: none;
     }
 
-    .login-title {
-        text-align: right;
-        margin-right: 10%;
-        span:first-child {
-            color: $primary-color;
-            font-size: 40px;
-            font-family: pingFangSC-Regular;
-            font-weight: 600;
-            @media only screen and (max-width: 768px) {
-                font-size: 35px;
-            }
-        }
-        @media only screen and (max-width: 1110px) {
-            margin-bottom: 20px;
-            font-size: 35px;
-            text-align: center;
-            margin-right: 0;
-        }
-    }
-    .login-container {
-        margin-top: 40px;
-        padding: 40px 0;
-        width: 390px;
-        box-sizing: border-box;
-        background-color: rgba(255, 255, 255, 0.55);
-        border-radius: 4px;
-        box-shadow: 2px 4px 22px rgba(0, 94, 235, 0.2);
-        @media only screen and (max-width: 1440px) {
-            margin-top: 60px;
-        }
-        @media only screen and (max-width: 1110px) {
-            margin: 60px auto 0;
-        }
-
-        @media only screen and (max-width: 768px) {
-            width: 100%;
-        }
+    .login-image-loading {
+        animation: none;
     }
 }
 </style>

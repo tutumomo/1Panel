@@ -1,144 +1,99 @@
 <template>
-    <div class="flx-center">
-        <span v-if="props.footer">
-            <el-button type="primary" link @click="toForum">
-                <span>{{ $t('setting.forum') }}</span>
-            </el-button>
-            <el-divider direction="vertical" />
-            <el-button type="primary" link @click="toDoc">
-                <span>{{ $t('setting.doc2') }}</span>
-            </el-button>
-            <el-divider direction="vertical" />
-        </span>
-        <span class="version">{{ $t('setting.currentVersion') + version }}</span>
-        <el-badge is-dot class="item" v-if="version !== 'Waiting' && globalStore.hasNewVersion">
-            <el-button type="primary" link @click="onLoadUpgradeInfo">
-                <span>（{{ $t('setting.hasNewVersion') }}）</span>
-            </el-button>
-        </el-badge>
-        <el-button
-            v-if="version !== 'Waiting' && !globalStore.hasNewVersion"
-            type="primary"
-            link
-            @click="onLoadUpgradeInfo"
-        >
-            <span>（{{ $t('setting.upgradeCheck') }}）</span>
-        </el-button>
-        <el-tag v-if="version === 'Waiting'" round style="margin-left: 10px">{{ $t('setting.upgrading') }}</el-tag>
-    </div>
-    <el-drawer :close-on-click-modal="false" :key="refresh" v-model="drawerVisible" size="50%" append-to-body>
-        <template #header>
-            <DrawerHeader :header="$t('commons.button.upgrade')" :back="handleClose" />
-        </template>
-        <div class="panel-MdEditor">
-            <el-alert :closable="false">
-                <span class="line-heigth">{{ $t('setting.versionHelper') }}</span>
-                <li class="line-heigth">{{ $t('setting.versionHelper1') }}</li>
-                <li class="line-heigth">{{ $t('setting.versionHelper2') }}</li>
-            </el-alert>
-            <div class="default-theme" style="margin-left: 20px">
-                <h2 class="inline-block">{{ $t('app.version') }}</h2>
+    <div>
+        <div class="flex flex-wrap items-center">
+            <div class="flex flex-wrap items-center">
+                <el-link v-if="isEE" underline="never" type="primary" @click="toEdition">
+                    {{ $t('license.ee') }}
+                </el-link>
+                <el-link v-else-if="isMasterPro" underline="never" type="primary" @click="toLxware">
+                    {{ $t('license.pro') }}
+                </el-link>
+                <el-link v-else-if="isOffline" underline="never" type="primary" @click="to1Panel">
+                    {{ $t('license.offLine') }}
+                </el-link>
+                <el-link v-else underline="never" type="primary" @click="toEdition">
+                    {{ $t('license.community') }}
+                </el-link>
+                <el-link underline="never" class="version" type="primary" @click="getVersionLog()">
+                    {{ version }}
+                </el-link>
+                <el-badge
+                    is-dot
+                    v-if="isAdmin && !isOffline && !isEE"
+                    class="-mt-0.5"
+                    :hidden="version === 'Waiting' || !hasNewVersion"
+                >
+                    <el-link class="ml-2" underline="never" type="primary" @click="onLoadUpgradeInfo">
+                        {{ $t('commons.button.update') }}
+                    </el-link>
+                </el-badge>
+                <el-tag v-if="version === 'Waiting'" round class="ml-2.5">{{ $t('setting.upgrading') }}</el-tag>
             </div>
-            <el-radio-group class="inline-block tag" v-model="upgradeVersion" @change="changeOption">
-                <el-radio v-if="upgradeInfo.newVersion" :label="upgradeInfo.newVersion">
-                    {{ upgradeInfo.newVersion }} {{ $t('setting.newVersion') }}
-                </el-radio>
-                <el-radio :label="upgradeInfo.latestVersion">
-                    {{ upgradeInfo.latestVersion }} {{ $t('setting.latestVersion') }}
-                </el-radio>
-            </el-radio-group>
-            <MdEditor
-                v-model="upgradeInfo.releaseNote"
-                previewOnly
-                :theme="globalStore.$state.themeConfig.theme === 'dark' ? 'dark' : 'light'"
-            />
         </div>
-        <template #footer>
-            <span class="dialog-footer">
-                <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="onUpgrade">{{ $t('setting.upgradeNow') }}</el-button>
-            </span>
-        </template>
-    </el-drawer>
+
+        <Upgrade ref="upgradeRef" @search="search" />
+        <Releases ref="releasesRef" />
+    </div>
 </template>
+
 <script setup lang="ts">
-import DrawerHeader from '@/components/drawer-header/index.vue';
-import { getSettingInfo, loadReleaseNotes, loadUpgradeInfo, upgrade } from '@/api/modules/setting';
-import MdEditor from 'md-editor-v3';
+import { getSettingBaseInfo } from '@/api/modules/setting';
+import Upgrade from '@/components/system-upgrade/upgrade/index.vue';
+import Releases from '@/components/system-upgrade/releases/index.vue';
 import i18n from '@/lang';
-import 'md-editor-v3/lib/style.css';
 import { MsgSuccess } from '@/utils/message';
 import { onMounted, ref } from 'vue';
-import { GlobalStore } from '@/store';
-import { ElMessageBox } from 'element-plus';
-const globalStore = GlobalStore();
+import { useGlobalStore } from '@/composables/useGlobalStore';
 
-const version = ref();
-const loading = ref(false);
-const drawerVisible = ref(false);
-const upgradeInfo = ref();
-const refresh = ref();
-const upgradeVersion = ref();
-const props = defineProps({
-    footer: {
-        type: Boolean,
-        default: false,
-    },
-});
+const { isOffline, isMasterPro, isEE, isIntl, isAdmin, hasNewVersion, globalStore } = useGlobalStore();
+const upgradeRef = ref();
+const releasesRef = ref();
+
+const version = ref<string>('');
 
 const search = async () => {
-    const res = await getSettingInfo();
+    const res = await getSettingBaseInfo();
     version.value = res.data.systemVersion;
 };
 
-const handleClose = () => {
-    drawerVisible.value = false;
+const getVersionLog = () => {
+    if (isOffline.value) {
+        return;
+    }
+    releasesRef.value.acceptParams();
 };
 
-const toDoc = () => {
-    window.open('https://1panel.cn/docs/', '_blank', 'noopener,noreferrer');
+const toLxware = () => {
+    if (!isIntl.value) {
+        window.open('https://www.lxware.cn/1panel' + '', '_blank', 'noopener,noreferrer');
+    } else {
+        window.open('https://1panel.pro/pricing' + '', '_blank', 'noopener,noreferrer');
+    }
 };
 
-const toForum = () => {
-    window.open('https://bbs.fit2cloud.com/c/1p/7', '_blank');
+const to1Panel = () => {
+    let url = isIntl.value ? 'https://1panel.pro' : 'https://1panel.cn';
+    window.open(url, '_blank', 'noopener,noreferrer');
+};
+
+const toEdition = () => {
+    if (!isIntl.value) {
+        window.open('https://1panel.cn/versions.html' + '', '_blank', 'noopener,noreferrer');
+    } else {
+        window.open('https://1panel.pro/pricing' + '', '_blank', 'noopener,noreferrer');
+    }
 };
 
 const onLoadUpgradeInfo = async () => {
-    loading.value = true;
-    await loadUpgradeInfo()
-        .then((res) => {
-            loading.value = false;
-            if (!res.data) {
-                MsgSuccess(i18n.global.t('setting.noUpgrade'));
-                return;
-            }
-            upgradeInfo.value = res.data;
-            upgradeVersion.value = upgradeInfo.value.newVersion || upgradeInfo.value.latestVersion;
-            drawerVisible.value = true;
-        })
-        .catch(() => {
-            loading.value = false;
-        });
-};
-
-const changeOption = async () => {
-    const res = await loadReleaseNotes(upgradeVersion.value);
-    upgradeInfo.value.releaseNote = res.data;
-};
-
-const onUpgrade = async () => {
-    ElMessageBox.confirm(i18n.global.t('setting.upgradeHelper', i18n.global.t('commons.button.upgrade')), {
-        confirmButtonText: i18n.global.t('commons.button.confirm'),
-        cancelButtonText: i18n.global.t('commons.button.cancel'),
-        type: 'info',
-    }).then(async () => {
-        globalStore.isLoading = true;
-        await upgrade(upgradeVersion.value);
-        globalStore.isOnRestart = true;
-        drawerVisible.value = false;
-        MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-        search();
-    });
+    const result = await globalStore.checkForUpgrade();
+    if (!result) {
+        return;
+    }
+    if (!result.upgradeVersion) {
+        MsgSuccess(i18n.global.t('setting.noUpgrade'));
+        return;
+    }
+    await upgradeRef.value?.acceptParams(result);
 };
 
 onMounted(() => {
@@ -147,29 +102,19 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.version {
-    font-size: 14px;
-    color: #858585;
-    text-decoration: none;
-    letter-spacing: 0.5px;
-}
-.line-heigth {
+.line-height {
     line-height: 25px;
 }
-.panel-MdEditor {
-    height: calc(100vh - 330px);
-    .tag {
-        margin-top: -6px;
-        margin-left: 20px;
-        vertical-align: middle;
-    }
-    :deep(.md-editor-preview) {
-        font-size: 14px;
-    }
-    :deep(.default-theme h2) {
-        margin: 13px, 0;
-        padding: 0;
-        font-size: 16px;
-    }
+:deep(.el-link__inner) {
+    font-weight: 400;
+}
+.version {
+    margin-left: 8px;
+    font-size: 14px;
+    color: var(--panel-color-primary-light-4);
+    text-decoration: none;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    font-family: auto;
 }
 </style>

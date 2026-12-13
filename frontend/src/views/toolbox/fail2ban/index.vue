@@ -1,32 +1,45 @@
 <template>
     <div v-loading="loading">
-        <div class="app-status" style="margin-top: 20px">
+        <div class="app-status card-interval">
             <el-card v-if="form.isExist">
-                <div>
-                    <el-tag effect="dark" type="success">Fail2ban</el-tag>
-                    <el-tag round class="status-content" v-if="form.isActive" type="success">
-                        {{ $t('commons.status.running') }}
-                    </el-tag>
-                    <el-tag round class="status-content" v-if="!form.isActive" type="info">
-                        {{ $t('commons.status.stopped') }}
-                    </el-tag>
-                    <el-tag class="status-content">{{ form.version }}</el-tag>
-                    <span class="buttons">
-                        <el-button v-if="form.isActive" type="primary" @click="onOperate('stop')" link>
+                <div class="flex w-full flex-col gap-4 md:flex-row">
+                    <div class="flex flex-wrap gap-4 ml-3">
+                        <el-tag effect="dark" type="success">Fail2ban</el-tag>
+                        <Status class="mt-0.5" :status="form.isActive ? 'enable' : 'disable'" />
+                        <el-tag>{{ form.version }}</el-tag>
+                    </div>
+                    <div class="mt-0.5">
+                        <el-button
+                            v-if="form.isActive"
+                            v-permission
+                            v-node-admin
+                            type="primary"
+                            @click="onOperate('stop')"
+                            link
+                        >
                             {{ $t('commons.button.stop') }}
                         </el-button>
-                        <el-button v-if="!form.isActive" type="primary" @click="onOperate('start')" link>
+                        <el-button
+                            v-if="!form.isActive"
+                            v-permission
+                            v-node-admin
+                            type="primary"
+                            @click="onOperate('start')"
+                            link
+                        >
                             {{ $t('commons.button.start') }}
                         </el-button>
                         <el-divider direction="vertical" />
-                        <el-button type="primary" @click="onOperate('restart')" link>
-                            {{ $t('container.restart') }}
+                        <el-button v-permission v-node-admin type="primary" @click="onOperate('restart')" link>
+                            {{ $t('commons.button.restart') }}
                         </el-button>
                         <el-divider direction="vertical" />
                         <el-button type="primary" link>
                             {{ $t('ssh.autoStart') }}
                         </el-button>
                         <el-switch
+                            v-permission
+                            v-node-admin
                             size="small"
                             class="ml-2"
                             inactive-value="disable"
@@ -34,41 +47,89 @@
                             @change="onOperate(autoStart)"
                             v-model="autoStart"
                         />
-                    </span>
+                    </div>
                 </div>
             </el-card>
         </div>
 
         <div v-if="form.isExist">
-            <el-card v-if="!form.isActive" class="mask-prompt">
-                <span>{{ $t('toolbox.fail2ban.unActive') }}</span>
-            </el-card>
-            <LayoutContent title="Fail2ban" :divider="true" :class="{ mask: !form.isActive }">
-                <template #toolbar>
-                    <el-row>
-                        <el-col :span="16">
-                            <el-button type="primary" plain @click="onLoadList('ignore')">
-                                {{ $t('toolbox.fail2ban.ignoreIP') }}
-                            </el-button>
-                            <el-button type="primary" plain @click="onLoadList('banned')">
-                                {{ $t('toolbox.fail2ban.bannedIP') }}
-                            </el-button>
-                        </el-col>
-                    </el-row>
+            <LayoutContent title="Fail2ban" :divider="true">
+                <template #promp>
+                    <el-alert type="info" :closable="false">
+                        <template #title>
+                            {{ $t('toolbox.common.toolboxHelper') }}
+                            <el-link class="ml-1 text-xs" @click="toDoc()" type="primary">
+                                {{ $t('commons.button.helpDoc') }}
+                            </el-link>
+                        </template>
+                    </el-alert>
+                </template>
+                <template #leftToolBar>
+                    <el-button
+                        v-permission
+                        v-node-admin
+                        :disabled="!form.isActive"
+                        type="primary"
+                        plain
+                        @click="onLoadList('ignore')"
+                    >
+                        {{ $t('toolbox.fail2ban.ignoreIP') }}
+                    </el-button>
+                    <el-button
+                        v-permission
+                        v-node-admin
+                        :disabled="!form.isActive"
+                        type="primary"
+                        plain
+                        @click="onLoadList('banned')"
+                    >
+                        {{ $t('toolbox.fail2ban.bannedIP') }}
+                    </el-button>
                 </template>
                 <template #main>
                     <el-radio-group v-model="confShowType" @change="changeMode">
-                        <el-radio-button label="base">{{ $t('database.baseConf') }}</el-radio-button>
-                        <el-radio-button label="all">{{ $t('database.allConf') }}</el-radio-button>
+                        <el-radio-button value="base">{{ $t('database.baseConf') }}</el-radio-button>
+                        <el-radio-button value="all">{{ $t('database.allConf') }}</el-radio-button>
                     </el-radio-group>
                     <el-row style="margin-top: 20px" v-if="confShowType === 'base'">
                         <el-col :span="1"><br /></el-col>
                         <el-col :xs="24" :sm="20" :md="20" :lg="10" :xl="10">
                             <el-form :model="form" label-position="left" ref="formRef" label-width="120px">
+                                <el-form-item :label="$t('toolbox.fail2ban.sshPort')" prop="port">
+                                    <el-input disabled v-model="form.port">
+                                        <template #append>
+                                            <el-button v-permission v-node-admin @click="onChangePort" icon="Setting">
+                                                {{ $t('commons.button.set') }}
+                                            </el-button>
+                                        </template>
+                                    </el-input>
+                                    <span class="input-help">{{ $t('toolbox.fail2ban.sshPortHelper') }}</span>
+                                </el-form-item>
+                                <el-form-item :label="$t('toolbox.fail2ban.mode')" prop="mode">
+                                    <el-input disabled v-model="form.mode">
+                                        <template #append>
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                :disabled="!compareVersion(form.version, '0.10.0')"
+                                                @click="onChangeMode"
+                                                icon="Setting"
+                                            >
+                                                {{ $t('commons.button.set') }}
+                                            </el-button>
+                                        </template>
+                                    </el-input>
+                                    <span class="input-help">{{ $t('toolbox.fail2ban.modeHelper') }}</span>
+                                </el-form-item>
                                 <el-form-item :label="$t('toolbox.fail2ban.maxRetry')" prop="maxRetry">
                                     <el-input disabled v-model="form.maxRetry">
                                         <template #append>
-                                            <el-button @click="onChangeMaxRetry" icon="Setting">
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                @click="onChangeMaxRetry"
+                                                icon="Setting"
+                                            >
                                                 {{ $t('commons.button.set') }}
                                             </el-button>
                                         </template>
@@ -77,7 +138,12 @@
                                 <el-form-item :label="$t('toolbox.fail2ban.banTime')" prop="banTime">
                                     <el-input disabled v-model="form.banTimeItem">
                                         <template #append>
-                                            <el-button @click="onChangeBanTime" icon="Setting">
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                @click="onChangeBanTime"
+                                                icon="Setting"
+                                            >
                                                 {{ $t('commons.button.set') }}
                                             </el-button>
                                         </template>
@@ -87,7 +153,12 @@
                                 <el-form-item :label="$t('toolbox.fail2ban.findTime')" prop="findTime">
                                     <el-input disabled v-model="form.findTimeItem">
                                         <template #append>
-                                            <el-button @click="onChangeFindTime" icon="Setting">
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                @click="onChangeFindTime"
+                                                icon="Setting"
+                                            >
                                                 {{ $t('commons.button.set') }}
                                             </el-button>
                                         </template>
@@ -96,7 +167,26 @@
                                 <el-form-item :label="$t('toolbox.fail2ban.banAction')" prop="banAction">
                                     <el-input disabled v-model="form.banAction">
                                         <template #append>
-                                            <el-button @click="onChangeBanAction" icon="Setting">
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                @click="onChangeBanAction"
+                                                icon="Setting"
+                                            >
+                                                {{ $t('commons.button.set') }}
+                                            </el-button>
+                                        </template>
+                                    </el-input>
+                                </el-form-item>
+                                <el-form-item :label="$t('toolbox.fail2ban.logPath')" prop="logPath">
+                                    <el-input disabled v-model="form.logPath">
+                                        <template #append>
+                                            <el-button
+                                                v-permission
+                                                v-node-admin
+                                                @click="onChangeLogPath"
+                                                icon="Setting"
+                                            >
                                                 {{ $t('commons.button.set') }}
                                             </el-button>
                                         </template>
@@ -107,53 +197,35 @@
                     </el-row>
 
                     <div v-if="confShowType === 'all'">
-                        <codemirror
-                            :autofocus="true"
+                        <CodemirrorPro
+                            class="mt-5"
                             placeholder="# The Fail2ban configuration file does not exist or is empty (/etc/ssh/sshd_config)"
-                            :indent-with-tab="true"
-                            :tabSize="4"
-                            style="margin-top: 10px; height: calc(100vh - 460px)"
-                            :lineWrapping="true"
-                            :matchBrackets="true"
-                            theme="cobalt"
-                            :styleActiveLine="true"
-                            :extensions="extensions"
                             v-model="fail2banConf"
-                        />
-                        <el-button :disabled="loading" type="primary" @click="onSaveFile" style="margin-top: 5px">
+                            :heightDiff="460"
+                        ></CodemirrorPro>
+                        <el-button
+                            v-permission
+                            v-node-admin
+                            :disabled="loading"
+                            type="primary"
+                            @click="onSaveFile"
+                            class="mt-2.5"
+                        >
                             {{ $t('commons.button.save') }}
                         </el-button>
                     </div>
                 </template>
             </LayoutContent>
         </div>
-        <div v-else>
-            <LayoutContent title="Fail2ban" :divider="true">
-                <template #main>
-                    <div class="app-warn">
-                        <div>
-                            <span>{{ $t('toolbox.fail2ban.noFail2ban') }}</span>
-                            <el-link
-                                style="font-size: 12px; margin-left: 5px"
-                                @click="toDoc"
-                                icon="Position"
-                                type="primary"
-                            >
-                                {{ $t('firewall.quickJump') }}
-                            </el-link>
-                            <div>
-                                <img alt="" src="@/assets/images/no_app.svg" />
-                            </div>
-                        </div>
-                    </div>
-                </template>
-            </LayoutContent>
-        </div>
+        <NoSuchService v-else name="Fail2ban" />
 
+        <Mode ref="modeRef" @search="search" />
         <MaxRetry ref="maxRetryRef" @search="search" />
         <BanTime ref="banTimeRef" @search="search" />
         <FindTime ref="findTimeRef" @search="search" />
         <BanAction ref="banActionRef" @search="search" />
+        <LogPath ref="logPathRef" @search="search" />
+        <Port ref="portRef" @search="search" />
 
         <IPs ref="listRef" />
     </div>
@@ -161,42 +233,50 @@
 
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
-import { Codemirror } from 'vue-codemirror';
-import { javascript } from '@codemirror/lang-javascript';
-import { oneDark } from '@codemirror/theme-one-dark';
+import Mode from '@/views/toolbox/fail2ban/mode/index.vue';
+import { compareVersion } from '@/utils/version';
 import MaxRetry from '@/views/toolbox/fail2ban/max-retry/index.vue';
 import BanTime from '@/views/toolbox/fail2ban/ban-time/index.vue';
 import FindTime from '@/views/toolbox/fail2ban/find-time/index.vue';
 import BanAction from '@/views/toolbox/fail2ban/ban-action/index.vue';
+import LogPath from '@/views/toolbox/fail2ban/log-path/index.vue';
+import NoSuchService from '@/components/layout-content/no-such-service.vue';
+import Port from '@/views/toolbox/fail2ban/port/index.vue';
 import IPs from '@/views/toolbox/fail2ban/ips/index.vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { getFail2banConf, getFail2banBase, operateFail2ban, updateFail2banByFile } from '@/api/modules/toolbox';
 import { ElMessageBox } from 'element-plus';
-import { transTimeUnit } from '@/utils/util';
+import { transTimeUnit } from '@/utils/validate';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+
+const { docsUrl } = useGlobalStore();
 
 const loading = ref(false);
 const formRef = ref();
-const extensions = [javascript(), oneDark];
 const confShowType = ref('base');
 
+const portRef = ref();
 const maxRetryRef = ref();
+const modeRef = ref();
 const banTimeRef = ref();
 const findTimeRef = ref();
 const banActionRef = ref();
 const listRef = ref();
+const logPathRef = ref();
 
 const autoStart = ref('enable');
 
 const fail2banConf = ref();
 const form = reactive({
-    isEnable: false,
-    isActive: false,
+    isEnable: true,
+    isActive: true,
     isExist: false,
     version: '-',
 
     port: 22,
     maxRetry: 5,
+    mode: 'normal',
     banTime: '',
     banTimeItem: '',
     findTime: '',
@@ -207,10 +287,6 @@ const form = reactive({
 
 const onLoadList = async (type: string) => {
     listRef.value.acceptParams({ operate: type });
-};
-
-const toDoc = () => {
-    window.open('https://1panel.cn/docs/user_manual/toolbox/fail2ban/', '_blank', 'noopener,noreferrer');
 };
 
 const onSaveFile = async () => {
@@ -230,6 +306,12 @@ const onSaveFile = async () => {
             });
     });
 };
+const onChangePort = () => {
+    portRef.value.acceptParams({ port: form.port });
+};
+const onChangeMode = () => {
+    modeRef.value.acceptParams({ mode: form.mode });
+};
 const onChangeMaxRetry = () => {
     maxRetryRef.value.acceptParams({ maxRetry: form.maxRetry });
 };
@@ -241,6 +323,9 @@ const onChangeFindTime = () => {
 };
 const onChangeBanAction = () => {
     banActionRef.value.acceptParams({ banAction: form.banAction });
+};
+const onChangeLogPath = () => {
+    logPathRef.value.acceptParams({ logPath: form.logPath });
 };
 
 const onOperate = async (operation: string) => {
@@ -264,7 +349,7 @@ const onOperate = async (operation: string) => {
                 });
         })
         .catch(() => {
-            autoStart.value = operation === 'enable' ? 'disable' : 'enable';
+            search();
         });
 };
 
@@ -291,12 +376,18 @@ const search = async () => {
 
     form.port = res.data.port;
     form.maxRetry = res.data.maxRetry;
+    form.mode = res.data.mode;
     form.banTime = res.data.banTime;
-    form.banTimeItem = transTimeUnit(form.banTime);
+    form.banTimeItem =
+        form.banTime === '-1' ? i18n.global.t('toolbox.fail2ban.banAllTime') : transTimeUnit(form.banTime);
     form.findTime = res.data.findTime;
     form.findTimeItem = transTimeUnit(form.findTime);
     form.banAction = res.data.banAction;
     form.logPath = res.data.logPath;
+};
+
+const toDoc = () => {
+    window.open(docsUrl.value + '/user_manual/toolbox/fail2ban/', '_blank', 'noopener,noreferrer');
 };
 
 onMounted(() => {

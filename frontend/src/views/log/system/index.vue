@@ -1,31 +1,23 @@
 <template>
     <div>
         <LayoutContent v-loading="loading" :title="$t('logs.system')">
-            <template #toolbar>
-                <el-row>
-                    <el-col :span="16">
-                        <el-button class="tag-button no-active" @click="onChangeRoute('OperationLog')">
-                            {{ $t('logs.operation') }}
-                        </el-button>
-                        <el-button class="tag-button no-active" @click="onChangeRoute('LoginLog')">
-                            {{ $t('logs.login') }}
-                        </el-button>
-                        <el-button class="tag-button" type="primary" @click="onChangeRoute('SystemLog')">
-                            {{ $t('logs.system') }}
-                        </el-button>
-                    </el-col>
-                </el-row>
-            </template>
             <template #search>
-                <el-select class="float-left" v-model="logConfig.name" @change="search()">
-                    <template #prefix>{{ $t('commons.button.log') }}</template>
+                <LogRouter current="SystemLog" />
+            </template>
+            <template #leftToolBar>
+                <el-select class="p-w-200" v-model="itemName" filterable @change="search()">
+                    <template #prefix>{{ $t('commons.table.date') }}</template>
                     <el-option v-for="(item, index) in fileList" :key="index" :label="item" :value="item" />
                 </el-select>
-                <div class="watchCheckbox">
-                    <el-checkbox border @change="changeTail" v-model="isWatch">
+                <el-button>
+                    <el-checkbox @change="changeTail" v-model="isWatch">
                         {{ $t('commons.button.watch') }}
                     </el-checkbox>
-                </div>
+                </el-button>
+                <el-radio-group v-if="currentNode === 'local'" class="ml-2" @change="search()" v-model="itemType">
+                    <el-radio-button :label="$t('logs.agent')" value="Agent" />
+                    <el-radio-button :label="$t('logs.core')" value="Core" />
+                </el-radio-group>
             </template>
             <template #main>
                 <LogFile
@@ -35,7 +27,7 @@
                     v-if="showLog"
                     v-model:loading="loading"
                     v-model:hasContent="hasContent"
-                    :style="'height: calc(100vh - 370px);min-height: 200px'"
+                    :height-diff="330"
                 />
             </template>
         </LayoutContent>
@@ -43,12 +35,13 @@
 </template>
 
 <script setup lang="ts">
+import LogFile from '@/components/log/file/index.vue';
+import LogRouter from '@/views/log/router/index.vue';
 import { nextTick, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { getSystemFiles } from '@/api/modules/log';
-import LogFile from '@/components/log-file/index.vue';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+const { currentNode } = useGlobalStore();
 
-const router = useRouter();
 const loading = ref();
 const isWatch = ref();
 const fileList = ref();
@@ -58,8 +51,11 @@ const hasContent = ref(false);
 const logConfig = reactive({
     type: 'system',
     name: '',
+    colorMode: 'system',
 });
 const showLog = ref(false);
+const itemName = ref();
+const itemType = ref('Agent');
 
 const changeTail = () => {
     logRef.value.changeTail(true);
@@ -69,32 +65,20 @@ const loadFiles = async () => {
     const res = await getSystemFiles();
     fileList.value = res.data || [];
     if (fileList.value) {
-        logConfig.name = fileList.value[0];
+        itemName.value = fileList.value[0];
         search();
     }
 };
 
 const search = () => {
+    logConfig.name = itemType.value === 'Agent' ? itemName.value : 'Core-' + itemName.value;
     showLog.value = false;
     nextTick(() => {
         showLog.value = true;
     });
 };
 
-const onChangeRoute = async (addr: string) => {
-    router.push({ name: addr });
-};
-
 onMounted(() => {
     loadFiles();
 });
 </script>
-
-<style scoped lang="scss">
-.watchCheckbox {
-    margin-top: 2px;
-    margin-bottom: 10px;
-    float: left;
-    margin-left: 20px;
-}
-</style>

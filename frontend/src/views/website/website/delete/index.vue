@@ -1,11 +1,5 @@
 <template>
-    <el-dialog
-        v-model="open"
-        :close-on-click-modal="false"
-        :title="$t('website.delete') + ' - ' + websiteName"
-        width="30%"
-        :before-close="handleClose"
-    >
+    <DialogPro v-model="open" :title="$t('website.delete') + ' - ' + websiteName" size="small" @close="handleClose">
         <div :key="key" v-loading="loading">
             <el-form ref="deleteForm" label-position="left">
                 <el-form-item>
@@ -14,17 +8,10 @@
                         {{ $t('website.forceDeleteHelper') }}
                     </span>
                 </el-form-item>
-                <el-form-item v-if="type === 'deployment' || runtimeApp">
-                    <el-checkbox
-                        v-model="deleteReq.deleteApp"
-                        :disabled="runtimeApp"
-                        :label="$t('website.deleteApp')"
-                    />
+                <el-form-item v-if="type === 'deployment'">
+                    <el-checkbox v-model="deleteReq.deleteApp" :label="$t('website.deleteApp')" />
                     <span class="input-help">
                         {{ $t('website.deleteAppHelper') }}
-                    </span>
-                    <span class="input-help" style="color: red" v-if="runtimeApp">
-                        {{ $t('website.deleteRuntimeHelper') }}
                     </span>
                 </el-form-item>
                 <el-form-item>
@@ -33,75 +20,89 @@
                         {{ $t('website.deleteBackupHelper') }}
                     </span>
                 </el-form-item>
+                <el-form-item v-if="type === 'runtime'">
+                    <el-checkbox v-model="deleteReq.deleteDB" :label="$t('app.deleteDB')" />
+                    <span class="input-help">
+                        {{ $t('website.deleteDatabaseHelper') }}
+                    </span>
+                </el-form-item>
+                <el-form-item v-if="subSites != ''">
+                    <span class="input-help text-red-500">
+                        {{ $t('website.deleteSubsite', [subSites]) }}
+                    </span>
+                </el-form-item>
                 <el-form-item>
                     <span v-html="deleteHelper"></span>
-                    <el-input v-model="deleteInfo" :placeholder="websiteName" />
+                    <el-input v-model="deleteInfo" :placeholder="websiteName">
+                        <template #append>
+                            <AutoFillButton v-model="deleteInfo" :confirmation-text="websiteName" :disabled="loading" />
+                        </template>
+                    </el-input>
                 </el-form-item>
             </el-form>
         </div>
         <template #footer>
-            <span class="dialog-footer">
-                <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="submit()" :disabled="loading || deleteInfo != websiteName">
-                    {{ $t('commons.button.confirm') }}
-                </el-button>
-            </span>
+            <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
+            <el-button v-permission type="primary" @click="submit()" :disabled="loading || deleteInfo != websiteName">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 
 <script lang="ts" setup>
-import { DeleteWebsite } from '@/api/modules/website';
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
+import { deleteWebsite } from '@/api/modules/website';
 import i18n from '@/lang';
 import { FormInstance } from 'element-plus';
 import { ref } from 'vue';
 import { Website } from '@/api/interface/website';
 import { MsgSuccess } from '@/utils/message';
 
-const key = 1;
-const open = ref(false);
-const loading = ref(false);
-const deleteReq = ref({
+const initData = () => ({
     id: 0,
     deleteApp: false,
     deleteBackup: false,
     forceDelete: false,
+    deleteDB: false,
 });
+const key = 1;
+const open = ref(false);
+const loading = ref(false);
+const deleteReq = ref(initData());
 const type = ref('');
 const em = defineEmits(['close']);
 const deleteForm = ref<FormInstance>();
 const deleteInfo = ref('');
 const websiteName = ref('');
 const deleteHelper = ref('');
-const runtimeApp = ref(false);
+const subSites = ref('');
 
 const handleClose = () => {
     open.value = false;
     em('close', false);
 };
 
-const acceptParams = async (website: Website.Website) => {
-    deleteReq.value = {
-        id: 0,
-        deleteApp: false,
-        deleteBackup: false,
-        forceDelete: false,
-    };
-    if (website.type === 'runtime' && website.appInstallId > 0) {
-        runtimeApp.value = true;
-        deleteReq.value.deleteApp = true;
+const acceptParams = async (website: Website.WebsiteDTO) => {
+    deleteReq.value = initData();
+
+    subSites.value = '';
+    if (website.childSites && website.childSites.length > 0) {
+        subSites.value = website.childSites.join(',');
     }
     deleteInfo.value = '';
     deleteReq.value.id = website.id;
     websiteName.value = website.primaryDomain;
-    deleteHelper.value = i18n.global.t('website.deleteConfirmHelper', [website.primaryDomain]);
+    deleteHelper.value = i18n.global.t('website.deleteConfirmHelper', [website.primaryDomain], {
+        escapeParameter: true,
+    });
     type.value = website.type;
     open.value = true;
 };
 
 const submit = () => {
     loading.value = true;
-    DeleteWebsite(deleteReq.value)
+    deleteWebsite(deleteReq.value)
         .then(() => {
             handleClose();
             MsgSuccess(i18n.global.t('commons.msg.deleteSuccess'));

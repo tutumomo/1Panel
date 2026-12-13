@@ -2,26 +2,25 @@
     <div>
         <RouterButton :buttons="buttons" />
         <LayoutContent>
-            <router-view></router-view>
+            <RouterViewCache />
         </LayoutContent>
     </div>
 </template>
 
 <script lang="ts" setup>
 import i18n from '@/lang';
-import RouterButton from '@/components/router-button/index.vue';
 
 const buttons = [
     {
-        label: i18n.global.t('menu.config'),
+        label: i18n.global.t('menu.config', 2),
         path: '/hosts/ssh/ssh',
     },
     {
-        label: i18n.global.t('ssh.session'),
+        label: i18n.global.t('ssh.session', 2),
         path: '/hosts/ssh/session',
     },
     {
-        label: i18n.global.t('ssh.loginLogs'),
+        label: i18n.global.t('ssh.loginLogs', 2),
         path: '/hosts/ssh/log',
     },
 ];

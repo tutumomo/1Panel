@@ -2,12 +2,22 @@ import { ReqPage } from '.';
 
 export namespace Container {
     export interface ContainerOperate {
+        taskID: string;
         names: Array<string>;
         operation: string;
     }
     export interface ContainerRename {
         name: string;
         newName: string;
+    }
+    export interface ContainerCommit {
+        containerID: string;
+        containerName: string;
+        newImageName: string;
+        comment: string;
+        author: string;
+        pause: boolean;
+        taskID: string;
     }
     export interface ContainerSearch extends ReqPage {
         name: string;
@@ -16,21 +26,76 @@ export namespace Container {
         orderBy: string;
         order: string;
     }
+    export interface ContainerStatus {
+        created: number;
+        running: number;
+        paused: number;
+        restarting: number;
+        removing: number;
+        exited: number;
+        dead: number;
+
+        containerCount: number;
+        composeCount: number;
+        composeTemplateCount: number;
+        imageCount: number;
+        networkCount: number;
+        volumeCount: number;
+        repoCount: number;
+
+        containerUsage: number;
+        containerReclaimable: number;
+        imageUsage: number;
+        imageReclaimable: number;
+        volumeUsage: number;
+        volumeReclaimable: number;
+        buildCacheUsage: number;
+        buildCacheReclaimable: number;
+    }
+    export interface ContainerOption {
+        name: string;
+        state: string;
+    }
+    export interface ContainerFileReq {
+        containerID: string;
+        path: string;
+    }
+    export interface ContainerFileInfo {
+        name: string;
+        path: string;
+        isDir: boolean;
+        isLink: boolean;
+        linkTo: string;
+        size: number;
+        mode: string;
+        modTime: string;
+    }
+    export interface ContainerFileContent {
+        content: string;
+        size: number;
+        truncated: boolean;
+        isBinary: boolean;
+    }
     export interface ResourceLimit {
         cpu: number;
         memory: number;
     }
     export interface ContainerHelper {
-        containerID: string;
+        taskID: string;
         name: string;
         image: string;
         imageInput: boolean;
         forcePull: boolean;
-        network: string;
+        networks: Array<ContainerNetwork>;
+        hostname: string;
+        domainName: string;
+        dns: Array<string>;
         cmdStr: string;
         entrypointStr: string;
         memoryItem: number;
         cmd: Array<string>;
+        workingDir: string;
+        user: string;
         openStdin: boolean;
         tty: boolean;
         entrypoint: Array<string>;
@@ -40,13 +105,22 @@ export namespace Container {
         cpuShares: number;
         memory: number;
         volumes: Array<Volume>;
+        extraHosts: Array<ExtraHost>;
         privileged: boolean;
         autoRemove: boolean;
         labels: Array<string>;
-        labelsStr: string;
         env: Array<string>;
-        envStr: string;
         restartPolicy: string;
+    }
+    export interface ExtraHost {
+        hostname: string;
+        ip: string;
+    }
+    export interface ContainerUpgrade {
+        taskID: string;
+        names: Array<string>;
+        image: string;
+        forcePull: boolean;
     }
     export interface Port {
         host: string;
@@ -56,19 +130,24 @@ export namespace Container {
         protocol: string;
     }
     export interface Volume {
+        type: string;
         sourceDir: string;
         containerDir: string;
         mode: string;
-        isVolume: boolean;
     }
     export interface ContainerInfo {
+        checkStatus?: string;
+        sourceImage?: string;
+        latestVersion?: string;
+        targetImage?: string;
+        hasUpdate?: boolean;
         containerID: string;
         name: string;
         imageName: string;
         createTime: string;
         state: string;
         runTime: string;
-        network: Array<string>;
+        network: Array<ContainerNetwork>;
         ports: Array<string>;
         isFromApp: boolean;
         isFromCompose: boolean;
@@ -77,8 +156,33 @@ export namespace Container {
         cpuPercent: number;
         memoryPercent: number;
     }
+    export interface ContainerNetwork {
+        network: string;
+        ipv4: string;
+        ipv6: string;
+        macAddr: string;
+        links?: Array<string>;
+        aliases?: Array<string>;
+        driverOpts?: Record<string, string>;
+        gwPriority?: number;
+        linkLocalIPs?: Array<string>;
+    }
+    export interface ContainerItemStats {
+        sizeRw: number;
+        sizeRootFs: number;
+
+        containerUsage: number;
+        containerReclaimable: number;
+        imageUsage: number;
+        imageReclaimable: number;
+        volumeUsage: number;
+        volumeReclaimable: number;
+        buildCacheUsage: number;
+        buildCacheReclaimable: number;
+    }
     export interface ContainerListStats {
         containerID: string;
+        containerName: string;
         cpuTotalUsage: number;
         systemUsage: number;
         cpuPercent: number;
@@ -101,6 +205,7 @@ export namespace Container {
     export interface ContainerInspect {
         id: string;
         type: string;
+        detail: string;
     }
     export interface ContainerPrune {
         pruneType: string;
@@ -114,6 +219,11 @@ export namespace Container {
         option: string;
     }
 
+    export interface ImageSearch extends ReqPage {
+        name: string;
+        orderBy: string;
+        order: string;
+    }
     export interface ImageInfo {
         id: string;
         createdAt: Date;
@@ -123,28 +233,33 @@ export namespace Container {
         isUsed: boolean;
     }
     export interface ImageBuild {
+        taskID: string;
         from: string;
         name: string;
         dockerfile: string;
         tags: Array<string>;
+        args: Array<string>;
     }
     export interface ImagePull {
+        taskID: string;
         repoID: number;
-        imageName: string;
+        imageName: Array<string>;
     }
     export interface ImageTag {
-        repoID: number;
         sourceID: string;
-        targetName: string;
+        tags: Array<string>;
     }
     export interface ImagePush {
+        taskID: string;
         repoID: number;
         tagName: string;
     }
     export interface ImageLoad {
-        path: string;
+        taskID: string;
+        paths: Array<string>;
     }
     export interface ImageSave {
+        taskID: string;
         tagName: string;
         path: string;
         name: string;
@@ -170,7 +285,7 @@ export namespace Container {
         driver: string;
         subnet: string;
         gateway: string;
-        scope: string;
+        ipRange: string;
     }
 
     export interface VolumeInfo {
@@ -203,9 +318,6 @@ export namespace Container {
         password: string;
         auth: boolean;
     }
-    export interface RepoDelete {
-        ids: Array<number>;
-    }
     export interface RepoInfo {
         id: number;
         createdAt: Date;
@@ -226,12 +338,16 @@ export namespace Container {
         name: string;
         createdAt: string;
         createdBy: string;
-        containerNumber: number;
+        containerCount: number;
+        runningCount: number;
         configFile: string;
         workdir: string;
+        composeFileExists: boolean;
+        isPinned: boolean;
         path: string;
         containers: Array<ComposeContainer>;
         expand: boolean;
+        env: string;
     }
     export interface ComposeContainer {
         name: string;
@@ -240,58 +356,75 @@ export namespace Container {
         state: string;
     }
     export interface ComposeCreate {
+        taskID: string;
         name: string;
+        dirName: string;
         from: string;
         file: string;
         path: string;
         template: number;
+        env: string;
+        forcePull: boolean;
     }
-    export interface ComposeOpration {
+    export interface ComposeOperation {
+        taskID?: string;
+        forcePull?: boolean;
         name: string;
         operation: string;
         path: string;
         withFile: boolean;
+        force: boolean;
     }
     export interface ComposeUpdate {
+        taskID: string;
         name: string;
         path: string;
         content: string;
+        env: string;
+        forcePull: boolean;
+        createdBy: string;
+    }
+    export interface ComposePin {
+        name: string;
+        isPinned: boolean;
     }
 
     export interface TemplateCreate {
         name: string;
-        from: string;
         description: string;
-        path: string;
         content: string;
     }
     export interface TemplateUpdate {
         id: number;
-        from: string;
         description: string;
-        path: string;
         content: string;
     }
     export interface TemplateInfo {
         id: number;
         createdAt: Date;
         name: string;
-        from: string;
         description: string;
-        path: string;
         content: string;
     }
 
     export interface BatchDelete {
+        taskID: string;
         names: Array<string>;
     }
 
     export interface DaemonJsonUpdateByFile {
         file: string;
     }
+    export interface DockerStatus {
+        isActive: boolean;
+        isExist: boolean;
+    }
     export interface DaemonJsonConf {
+        nvidia: boolean;
+        nvidiaSupported: boolean;
         isSwarm: boolean;
-        status: string;
+        isExist: boolean;
+        isActive: boolean;
         version: string;
         registryMirrors: Array<string>;
         insecureRegistries: Array<string>;
@@ -306,5 +439,12 @@ export namespace Container {
 
         logMaxSize: string;
         logMaxFile: string;
+    }
+
+    export interface ContainerLogInfo {
+        container: string;
+        since: string;
+        tail: number;
+        containerType: string;
     }
 }

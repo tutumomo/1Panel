@@ -1,61 +1,82 @@
 <template>
     <div>
-        <el-dialog
-            v-model="dialogVisible"
-            :title="$t('app.checkTitle')"
-            width="30%"
-            :close-on-click-modal="false"
-            :destroy-on-close="true"
-        >
+        <DialogPro v-model="open" :title="$t('app.checkTitle')" size="small">
             <el-alert :closable="false" :title="$t('setting.systemIPWarning')" type="info">
-                <el-link icon="Position" @click="goRouter('/settings/panel')" type="primary">
+                <el-link icon="Position" @click="jumpToPath(router, '/settings/panel')" type="primary">
                     {{ $t('firewall.quickJump') }}
                 </el-link>
             </el-alert>
             <template #footer>
                 <span class="dialog-footer">
-                    <el-button @click="dialogVisible = false">{{ $t('commons.button.cancel') }}</el-button>
+                    <el-button @click="open = false">{{ $t('commons.button.cancel') }}</el-button>
                 </span>
             </template>
-        </el-dialog>
+        </DialogPro>
     </div>
 </template>
 <script lang="ts" setup>
 import { ref } from 'vue';
-import { getSettingInfo } from '@/api/modules/setting';
+import { getAgentSettingInfo } from '@/api/modules/setting';
 import i18n from '@/lang';
-import { MsgError } from '@/utils/message';
+import { MsgError, MsgWarning } from '@/utils/message';
+import { jumpToPath } from '@/utils/router';
 import { useRouter } from 'vue-router';
-import { checkDomain, checkIp } from '@/utils/util';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+const { currentNodeAddr, isMaster } = useGlobalStore();
 const router = useRouter();
 
-const dialogVisible = ref();
+const open = ref();
 
 interface DialogProps {
     port: any;
+    ip: string;
     protocol: string;
+    path?: string;
+    query?: string;
+    hash?: string;
 }
 
 const acceptParams = async (params: DialogProps): Promise<void> => {
     if (Number(params.port) === 0) {
-        MsgError(i18n.global.t('setting.errPort'));
+        MsgError(i18n.global.t('commons.msg.errPort'));
         return;
     }
     let protocol = params.protocol === 'https' ? 'https' : 'http';
-    const res = await getSettingInfo();
+    const res = await getAgentSettingInfo();
     if (!res.data.systemIP) {
-        dialogVisible.value = true;
-        return;
+        if (!isMaster.value || currentNodeAddr.value != '127.0.0.1') {
+            res.data.systemIP = currentNodeAddr.value;
+        } else {
+            open.value = true;
+            return;
+        }
     }
-    if (!checkIp(res.data.systemIP) || !checkDomain(res.data.systemIP)) {
-        window.open(`${protocol}://${res.data.systemIP}:${params.port}`, '_blank');
-        return;
+    const buildUrl = (host: string) => {
+        let url = `${protocol}://${host}:${params.port}`;
+        if (params.path) {
+            url += params.path.startsWith('/') ? params.path : `/${params.path}`;
+        }
+        if (params.query) {
+            url += params.query.startsWith('?') ? params.query : `?${params.query}`;
+        }
+        if (params.hash) {
+            url += params.hash.startsWith('#') ? params.hash : `#${params.hash}`;
+        }
+        return url;
+    };
+    if (res.data.systemIP.indexOf(':') === -1) {
+        if (params.ip && params.ip === 'ipv6') {
+            MsgWarning(i18n.global.t('setting.systemIPWarning1', ['IPv4']));
+            return;
+        }
+        window.open(buildUrl(res.data.systemIP), '_blank');
+    } else {
+        if (params.ip && params.ip === 'ipv4') {
+            MsgWarning(i18n.global.t('setting.systemIPWarning1', ['IPv6']));
+            return;
+        }
+        window.open(buildUrl(`[${res.data.systemIP}]`), '_blank');
     }
-    window.open(`${protocol}://[${res.data.systemIP}]:${params.port}`, '_blank');
-};
-
-const goRouter = async (path: string) => {
-    router.push({ path: path });
 };
 
 defineExpose({ acceptParams });

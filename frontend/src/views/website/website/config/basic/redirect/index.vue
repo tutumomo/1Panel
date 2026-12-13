@@ -1,8 +1,8 @@
 <template>
     <ComplexTable :data="data" @search="search" v-loading="loading">
         <template #toolbar>
-            <el-button type="primary" plain @click="openCreate">
-                {{ $t('commons.button.create') + $t('website.redirect') }}
+            <el-button v-permission type="primary" plain @click="openCreate">
+                {{ $t('commons.button.create') }}
             </el-button>
         </template>
         <el-table-column :label="$t('commons.table.name')" prop="name" min-width="60px" show-overflow-tooltip />
@@ -14,7 +14,7 @@
         </el-table-column>
         <el-table-column :label="$t('commons.table.type')" prop="type" min-width="60px">
             <template #default="{ row }">
-                <span v-if="row.type != 404">{{ $t('website.' + row.type) }}</span>
+                <span v-if="row.type && row.type != 404">{{ $t('website.' + row.type) }}</span>
                 <span v-else>{{ 404 }}</span>
             </template>
         </el-table-column>
@@ -30,12 +30,7 @@
         </el-table-column>
         <el-table-column :label="$t('commons.table.status')" prop="enable" min-width="50px">
             <template #default="{ row }">
-                <el-button v-if="row.enable" link type="success" :icon="VideoPlay" @click="opProxy(row)">
-                    {{ $t('commons.status.running') }}
-                </el-button>
-                <el-button v-else link type="danger" :icon="VideoPause" @click="opProxy(row)">
-                    {{ $t('commons.status.stopped') }}
-                </el-button>
+                <Status v-permission :status="row.enable ? 'enable' : 'disable'" @click="opProxy(row)" />
             </template>
         </el-table-column>
         <fu-table-operations
@@ -43,7 +38,7 @@
             width="180px"
             :buttons="buttons"
             :label="$t('commons.table.operate')"
-            :fixed="mobile ? false : 'right'"
+            :fixed="isMobile ? false : 'right'"
             fix
         />
     </ComplexTable>
@@ -53,20 +48,19 @@
     <OpDialog ref="opRef" @search="search()" />
 </template>
 
-<script lang="ts" setup name="proxy">
+<script lang="ts" setup>
 import { Website } from '@/api/interface/website';
-import OpDialog from '@/components/del-dialog/index.vue';
-import { OperateRedirectConfig, GetRedirectConfig } from '@/api/modules/website';
+import { operateRedirectConfig, getRedirectConfig } from '@/api/modules/website';
 import { computed, onMounted, ref } from 'vue';
 import Create from './create/index.vue';
 import File from './file/index.vue';
-import { VideoPlay, VideoPause } from '@element-plus/icons-vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { ElMessageBox } from 'element-plus';
-import { GlobalStore } from '@/store';
-const globalStore = GlobalStore();
+import { useGlobalStore } from '@/composables/useGlobalStore';
 
+const { isMobile } = useGlobalStore();
+defineOptions({ name: 'Proxy' });
 const props = defineProps({
     id: {
         type: Number,
@@ -74,9 +68,6 @@ const props = defineProps({
     },
 });
 
-const mobile = computed(() => {
-    return globalStore.isMobile();
-});
 const id = computed(() => {
     return props.id;
 });
@@ -88,7 +79,8 @@ const opRef = ref();
 
 const buttons = [
     {
-        label: i18n.global.t('website.proxyFile'),
+        label: i18n.global.t('website.sourceFile'),
+        permission: true,
         click: function (row: Website.RedirectConfig) {
             openEditFile(row);
         },
@@ -98,15 +90,17 @@ const buttons = [
     },
     {
         label: i18n.global.t('commons.button.edit'),
-        click: function (row: Website.RedirectConfig) {
-            openEdit(row);
-        },
+        permission: true,
         disabled: (row: Website.ProxyConfig) => {
             return !row.enable;
+        },
+        click: function (row: Website.RedirectConfig) {
+            openEdit(row);
         },
     },
     {
         label: i18n.global.t('commons.button.delete'),
+        permission: true,
         click: function (row: Website.RedirectConfig) {
             deleteProxy(row);
         },
@@ -146,20 +140,20 @@ const openEditFile = (proxyConfig: Website.RedirectConfig) => {
 const deleteProxy = async (redirectConfig: Website.RedirectConfig) => {
     redirectConfig.operate = 'delete';
     opRef.value.acceptParams({
-        title: i18n.global.t('commons.msg.deleteTitle'),
+        title: i18n.global.t('commons.button.delete'),
         names: [redirectConfig.name],
         msg: i18n.global.t('commons.msg.operatorHelper', [
             i18n.global.t('website.redirect'),
-            i18n.global.t('commons.msg.delete'),
+            i18n.global.t('commons.button.delete'),
         ]),
-        api: OperateRedirectConfig,
+        api: operateRedirectConfig,
         params: redirectConfig,
     });
 };
 
 const submit = async (redirectConfig: Website.RedirectConfig) => {
     loading.value = true;
-    await OperateRedirectConfig(redirectConfig)
+    await operateRedirectConfig(redirectConfig)
         .then(() => {
             MsgSuccess(i18n.global.t('commons.msg.updateSuccess'));
             search();
@@ -193,7 +187,7 @@ const opProxy = (redirectConfig: Website.RedirectConfig) => {
 const search = async () => {
     try {
         loading.value = true;
-        const res = await GetRedirectConfig({ websiteID: id.value });
+        const res = await getRedirectConfig({ websiteID: id.value });
         data.value = res.data || [];
     } catch (error) {
     } finally {

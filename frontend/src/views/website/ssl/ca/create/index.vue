@@ -1,57 +1,47 @@
 <template>
-    <el-dialog
-        v-model="open"
-        :title="$t('ssl.createCA')"
-        :close-on-click-modal="false"
-        width="40%"
-        :before-close="handleClose"
-    >
-        <el-row v-loading="loading">
-            <el-col :span="22" :offset="1">
-                <el-form @submit.prevent ref="caForm" label-position="top" :model="ca" :rules="rules">
-                    <el-form-item :label="$t('ssl.caName')" prop="name">
-                        <el-input v-model.trim="ca.name"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.commonName')" prop="commonName">
-                        <el-input v-model.trim="ca.commonName"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.company')" prop="organization">
-                        <el-input v-model.trim="ca.organization"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.department')" prop="organizationUint">
-                        <el-input v-model.trim="ca.organizationUint"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.country')" prop="country">
-                        <el-input v-model.trim="ca.country"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.province')" prop="province">
-                        <el-input v-model.trim="ca.province"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('ssl.city')" prop="city">
-                        <el-input v-model.trim="ca.city"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('website.keyType')" prop="keyType">
-                        <el-select v-model="ca.keyType">
-                            <el-option
-                                v-for="(keyType, index) in KeyTypes"
-                                :key="index"
-                                :label="keyType.label"
-                                :value="keyType.value"
-                            ></el-option>
-                        </el-select>
-                    </el-form-item>
-                </el-form>
-            </el-col>
-        </el-row>
+    <DrawerPro v-model="open" size="large" :header="$t('commons.button.create')" @close="handleClose">
+        <el-form v-loading="loading" @submit.prevent ref="caForm" label-position="top" :model="ca" :rules="rules">
+            <el-form-item :label="$t('ssl.caName')" prop="name">
+                <el-input v-model.trim="ca.name"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.commonName')" prop="commonName">
+                <el-input v-model.trim="ca.commonName"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.company')" prop="organization">
+                <el-input v-model.trim="ca.organization"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.department')" prop="organizationUint">
+                <el-input v-model.trim="ca.organizationUint"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.country')" prop="country">
+                <el-input v-model.trim="ca.country"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.province')" prop="province">
+                <el-input v-model.trim="ca.province"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('ssl.city')" prop="city">
+                <el-input v-model.trim="ca.city"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('website.keyType')" prop="keyType">
+                <el-select v-model="ca.keyType">
+                    <el-option
+                        v-for="(keyType, index) in KeyTypes"
+                        :key="index"
+                        :label="keyType.label"
+                        :value="keyType.value"
+                    ></el-option>
+                </el-select>
+            </el-form-item>
+        </el-form>
         <template #footer>
             <span class="dialog-footer">
                 <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="submit(caForm)" :disabled="loading">
+                <el-button v-permission type="primary" @click="submit(caForm)" :disabled="loading">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-dialog>
+    </DrawerPro>
 </template>
 
 <script lang="ts" setup>
@@ -59,7 +49,7 @@ import { ref } from 'vue';
 import { FormInstance } from 'element-plus';
 import { Rules } from '@/global/form-rules';
 import { KeyTypes } from '@/global/mimetype';
-import { CreateCA } from '@/api/modules/website';
+import { createCA } from '@/api/modules/website';
 import { MsgSuccess } from '@/utils/message';
 import i18n from '@/lang';
 
@@ -72,13 +62,13 @@ const rules = ref({
     keyType: [Rules.requiredSelect],
     name: [Rules.requiredInput, Rules.name],
     country: [Rules.requiredSelect],
-    organization: [Rules.requiredInput],
-    commonName: [Rules.requiredInput],
+    organization: [Rules.requiredInput, Rules.name],
+    commonName: [Rules.requiredInput, Rules.name],
 });
 
 const initData = () => ({
     name: '',
-    keyType: 'P256',
+    keyType: 'EC256',
     commonName: '',
     country: 'CN',
     organization: '',
@@ -96,7 +86,7 @@ const handleClose = () => {
 };
 
 const resetForm = () => {
-    caForm.value.resetFields();
+    caForm.value?.resetFields();
     ca.value = initData();
 };
 
@@ -112,7 +102,7 @@ const submit = async (formEl: FormInstance | undefined) => {
         }
         loading.value = true;
 
-        CreateCA(ca.value)
+        createCA(ca.value)
             .then(() => {
                 MsgSuccess(i18n.global.t('commons.msg.createSuccess'));
                 handleClose();

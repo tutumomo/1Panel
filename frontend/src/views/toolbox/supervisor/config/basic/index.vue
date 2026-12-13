@@ -10,7 +10,7 @@
                     <span class="input-help">{{ $t('tool.supervisor.serviceNameHelper') }}</span>
                 </el-form-item>
                 <el-form-item>
-                    <el-button type="primary" @click="submit(initForm)" :disabled="loading">
+                    <el-button v-permission v-node-admin type="primary" @click="submit(initForm)" :disabled="loading">
                         {{ $t('commons.button.confirm') }}
                     </el-button>
                 </el-form-item>
@@ -21,7 +21,7 @@
 
 <script lang="ts" setup>
 import { HostTool } from '@/api/interface/host-tool';
-import { GetSupervisorStatus, InitSupervisor } from '@/api/modules/host-tool';
+import { getSupervisorStatus, initSupervisor } from '@/api/modules/host-tool';
 import { Rules } from '@/global/form-rules';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
@@ -47,8 +47,8 @@ const data = ref({
 const getStatus = async () => {
     try {
         loading.value = true;
-        const res = await GetSupervisorStatus();
-        data.value = res.data.config as HostTool.Supersivor;
+        const res = await getSupervisorStatus();
+        data.value = res.data.config as HostTool.Supervisor;
     } catch (error) {}
     loading.value = false;
 };
@@ -60,7 +60,7 @@ const submit = async (formEl: FormInstance | undefined) => {
             return;
         }
         loading.value = true;
-        InitSupervisor({
+        initSupervisor({
             type: 'supervisord',
             configPath: data.value.configPath,
             serviceName: data.value.serviceName,

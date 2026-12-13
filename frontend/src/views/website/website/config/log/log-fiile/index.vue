@@ -2,24 +2,24 @@
     <div v-loading="loading">
         <div>
             <el-form-item :label="$t('website.enable')">
-                <el-switch v-model="data.enable" @change="updateEnable"></el-switch>
+                <el-switch v-permission v-model="data.enable" @change="updateEnable"></el-switch>
             </el-form-item>
         </div>
-        <LogFile :config="{ id: id, type: 'website', name: logType }" :style="style">
+        <LogFile :config="{ id: id, type: 'website', name: logName, colorMode: 'nginx' }" ref="logRef">
             <template #button>
-                <el-button @click="cleanLog" icon="Delete" :disabled="data.content === ''">
+                <el-button v-permission @click="cleanLog" icon="Delete">
                     {{ $t('commons.button.clean') }}
                 </el-button>
             </template>
         </LogFile>
     </div>
-    <OpDialog ref="opRef" />
+    <OpDialog ref="opRef" @search="clearLog" />
 </template>
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
-import { OpWebsiteLog } from '@/api/modules/website';
+import { computed, onMounted, ref } from 'vue';
+import { getWebsite, opWebsiteLog } from '@/api/modules/website';
 import i18n from '@/lang';
-import LogFile from '@/components/log-file/index.vue';
+import LogFile from '@/components/log/file/index.vue';
 import { MsgSuccess } from '@/utils/message';
 
 const props = defineProps({
@@ -32,13 +32,12 @@ const props = defineProps({
         default: 0,
     },
 });
-const logType = computed(() => {
+const logName = computed(() => {
     return props.logType;
 });
 const id = computed(() => {
     return props.id;
 });
-const style = ref('height: calc(100vh - 400px); width: 100%; min-height: 400px');
 const loading = ref(false);
 const data = ref({
     enable: false,
@@ -46,16 +45,17 @@ const data = ref({
     path: '',
 });
 const opRef = ref();
+const logRef = ref();
 
 const updateEnable = () => {
     const operate = data.value.enable ? 'enable' : 'disable';
     const req = {
         id: id.value,
         operate: operate,
-        logType: logType.value,
+        logType: props.logType,
     };
     loading.value = true;
-    OpWebsiteLog(req)
+    opWebsiteLog(req)
         .then(() => {
             MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
         })
@@ -64,14 +64,34 @@ const updateEnable = () => {
         });
 };
 
+const clearLog = () => {
+    logRef.value.clearLog();
+};
+
 const cleanLog = async () => {
-    let log = logType.value === 'access.log' ? i18n.global.t('website.accessLog') : i18n.global.t('website.errLog');
+    let log = props.logType === 'access.log' ? i18n.global.t('logs.websiteLog') : i18n.global.t('website.errLog');
     opRef.value.acceptParams({
-        title: i18n.global.t('commons.msg.clean'),
+        title: i18n.global.t('commons.button.clean'),
         names: [],
-        msg: i18n.global.t('commons.msg.operatorHelper', [log, i18n.global.t('commons.msg.clean')]),
-        api: OpWebsiteLog,
-        params: { id: id.value, operate: 'delete', logType: logType.value },
+        msg: i18n.global.t('commons.msg.operatorHelper', [log, i18n.global.t('commons.button.clean')]),
+        api: opWebsiteLog,
+        params: { id: id.value, operate: 'delete', logType: props.logType },
     });
 };
+
+const get = async () => {
+    try {
+        const res = await getWebsite(props.id);
+        if (props.logType === 'access.log') {
+            data.value.enable = res.data.accessLog;
+        }
+        if (props.logType === 'error.log') {
+            data.value.enable = res.data.errorLog;
+        }
+    } catch (error) {}
+};
+
+onMounted(() => {
+    get();
+});
 </script>

@@ -1,20 +1,18 @@
 <template>
     <el-row :gutter="20" v-loading="loading">
-        <el-col :xs="24" :sm="18" :md="8" :lg="8" :xl="8">
-            <el-form ref="websiteForm" label-position="right" label-width="150px" :model="form" :rules="rules">
-                <el-form-item :label="$t('website.primaryDomain')" prop="primaryDomain">
+        <el-col :xs="24" :sm="24" :md="18" :lg="14" :xl="8">
+            <el-form ref="websiteForm" label-position="right" label-width="80px" :model="form" :rules="rules">
+                <el-form-item :label="$t('commons.table.name')" prop="primaryDomain">
                     <el-input v-model="form.primaryDomain"></el-input>
                 </el-form-item>
-                <el-form-item :label="$t('website.group')" prop="webSiteGroupID">
-                    <el-select v-model="form.webSiteGroupId">
-                        <el-option
-                            v-for="(group, index) in groups"
-                            :key="index"
-                            :label="group.name"
-                            :value="group.id"
-                        ></el-option>
-                    </el-select>
+                <el-form-item :label="$t('website.alias')" prop="alias">
+                    <el-input v-model="form.alias" disabled></el-input>
                 </el-form-item>
+                <GroupSelect
+                    v-model="form.webSiteGroupId"
+                    :prop="'webSiteGroupId'"
+                    :groupType="'website'"
+                ></GroupSelect>
                 <el-form-item :label="$t('website.remark')" prop="remark">
                     <el-input v-model="form.remark"></el-input>
                 </el-form-item>
@@ -22,7 +20,7 @@
                     <el-checkbox v-model="form.IPV6" :label="$t('website.ipv6')" size="large" />
                 </el-form-item>
                 <el-form-item>
-                    <el-button type="primary" @click="submit(websiteForm)" :disabled="loading">
+                    <el-button v-permission type="primary" @click="submit(websiteForm)" :disabled="loading">
                         {{ $t('commons.button.save') }}
                     </el-button>
                 </el-form-item>
@@ -32,14 +30,14 @@
 </template>
 
 <script lang="ts" setup>
-import { GetWebsite, UpdateWebsite } from '@/api/modules/website';
+import GroupSelect from '@/views/website/website/components/group/index.vue';
+
+import { getWebsite, updateWebsite } from '@/api/modules/website';
 import { Rules } from '@/global/form-rules';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { FormInstance } from 'element-plus';
 import i18n from '@/lang';
-import { MsgSuccess } from '@/utils/message';
-import { GetGroupList } from '@/api/modules/group';
-import { Group } from '@/api/interface/group';
+import { MsgError, MsgSuccess } from '@/utils/message';
 
 const websiteForm = ref<FormInstance>();
 const props = defineProps({
@@ -58,12 +56,12 @@ const form = reactive({
     remark: '',
     webSiteGroupId: 0,
     IPV6: false,
+    alias: '',
 });
 const rules = ref({
-    primaryDomain: [Rules.requiredInput],
+    primaryDomain: [Rules.requiredInput, Rules.linuxName],
     webSiteGroupId: [Rules.requiredSelect],
 });
-const groups = ref<Group.GroupInfo[]>([]);
 
 const submit = async (formEl: FormInstance | undefined) => {
     if (!formEl) return;
@@ -71,8 +69,12 @@ const submit = async (formEl: FormInstance | undefined) => {
         if (!valid) {
             return;
         }
+        if (form.remark && form.remark.length > 128) {
+            MsgError(i18n.global.t('commons.rule.length128Err'));
+            return;
+        }
         loading.value = true;
-        UpdateWebsite(form)
+        updateWebsite(form)
             .then(() => {
                 MsgSuccess(i18n.global.t('commons.msg.updateSuccess'));
                 search();
@@ -83,14 +85,12 @@ const submit = async (formEl: FormInstance | undefined) => {
     });
 };
 const search = async () => {
-    const res = await GetGroupList({ type: 'website' });
-    groups.value = res.data;
-
-    GetWebsite(websiteId.value).then((res) => {
+    getWebsite(websiteId.value).then((res) => {
         form.primaryDomain = res.data.primaryDomain;
         form.remark = res.data.remark;
         form.webSiteGroupId = res.data.webSiteGroupId;
         form.IPV6 = res.data.IPV6;
+        form.alias = res.data.alias;
     });
 };
 

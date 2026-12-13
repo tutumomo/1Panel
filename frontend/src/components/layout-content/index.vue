@@ -3,9 +3,7 @@
         <div class="content-container__app" v-if="slots.app">
             <slot name="app"></slot>
         </div>
-        <div class="content-container__toolbar" v-if="slots.toolbar">
-            <slot name="toolbar"></slot>
-        </div>
+
         <div class="content-container__search" v-if="slots.search">
             <el-card>
                 <slot name="search"></slot>
@@ -21,31 +19,39 @@
         </div>
         <div class="content-container__main" v-if="slots.main">
             <el-card>
-                <div class="content-container__title" v-if="slots.title || title">
+                <div v-if="hasTitleContent()" class="content-container__title">
                     <slot name="title">
-                        <back-button
-                            :path="backPath"
-                            :name="backName"
-                            :to="backTo"
-                            :header="title"
-                            :reload="reload"
-                            v-if="showBack"
-                        >
-                            <template v-if="slots.buttons" #buttons>
-                                <slot name="buttons"></slot>
-                            </template>
-                        </back-button>
+                        <div v-if="showBack" class="flex flex-wrap gap-4 sm:justify-between">
+                            <back-button
+                                :path="backPath"
+                                :name="backName"
+                                :to="backTo"
+                                :header="title"
+                                :reload="reload"
+                            >
+                                <template v-if="slots.leftToolBar" #buttons>
+                                    <div class="flex flex-wrap gap-2 items-center justify-start">
+                                        <slot name="leftToolBar" v-if="slots.leftToolBar"></slot>
+                                    </div>
+                                </template>
+                            </back-button>
+                            <div class="flex flex-wrap gap-3">
+                                <slot name="rightToolBar" v-if="slots.rightToolBar"></slot>
+                            </div>
+                        </div>
+                        <div v-else class="flex flex-wrap gap-4 sm:justify-between">
+                            <div class="flex gap-2 flex-wrap items-center justify-start">
+                                <slot name="leftToolBar" v-if="slots.leftToolBar"></slot>
+                            </div>
+                            <div class="flex flex-wrap gap-3" v-if="slots.rightToolBar">
+                                <slot name="rightToolBar"></slot>
+                            </div>
+                        </div>
 
-                        <span v-else>
-                            {{ title }}
-                            <span v-if="slots.buttons">
-                                <el-divider direction="vertical" />
-                                <slot name="buttons"></slot>
-                            </span>
-                            <span class="float-right">
-                                <slot v-if="slots.rightButton" name="rightButton"></slot>
-                            </span>
+                        <span v-if="slots.toolbar">
+                            <slot name="toolbar"></slot>
                         </span>
+
                         <div v-if="prop.divider">
                             <div class="divider"></div>
                         </div>
@@ -54,7 +60,7 @@
                 <div v-if="slots.prompt" class="prompt">
                     <slot name="prompt"></slot>
                 </div>
-                <div class="main-content">
+                <div class="main-content" :class="{ 'main-content--compact': !hasMainTopGap() }">
                     <slot name="main"></slot>
                 </div>
             </el-card>
@@ -65,7 +71,6 @@
 
 <script setup lang="ts">
 import { computed, useSlots } from 'vue';
-import BackButton from '@/components/back-button/index.vue';
 import FormButton from './form-button.vue';
 defineOptions({ name: 'LayoutContent' });
 const slots = useSlots();
@@ -82,29 +87,43 @@ const showBack = computed(() => {
     const { backPath, backName, backTo, reload } = prop;
     return backPath || backName || backTo || reload;
 });
+const hasTitleContent = () => {
+    return Boolean(
+        slots.title || slots.leftToolBar || slots.rightToolBar || slots.toolbar || prop.divider || showBack.value,
+    );
+};
+const hasMainTopGap = () => hasTitleContent() || Boolean(slots.prompt);
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 @use '@/styles/mixins.scss' as *;
 
 .content-container__app {
-    margin-top: 20px;
+    margin-top: 7px;
 }
 
 .content-container__search {
-    margin-top: 20px;
+    margin-top: 7px;
     .el-card {
-        --el-card-padding: 12px;
+        --el-card-padding: 8px 12px;
     }
 }
 
 .content-container__title {
-    font-weight: 700;
+    font-weight: 400;
     font-size: 18px;
-}
 
-.content-container__toolbar {
-    margin-top: 20px;
+    :deep(.el-button + .el-button) {
+        margin: 0 !important;
+    }
+
+    :deep(.el-button-group > .el-button + .el-button) {
+        margin-left: 0 !important;
+    }
+
+    :deep(.el-button-group > .el-button:not(:last-child)) {
+        margin-right: -1px !important;
+    }
 }
 
 .content-container_form {
@@ -117,7 +136,7 @@ const showBack = computed(() => {
 }
 
 .content-container__main {
-    margin-top: 20px;
+    margin-top: 10px;
 }
 
 .prompt {
@@ -134,6 +153,9 @@ const showBack = computed(() => {
     position: relative;
 }
 .main-content {
-    margin-top: 20px;
+    margin-top: 15px;
+}
+.main-content--compact {
+    margin-top: 0;
 }
 </style>

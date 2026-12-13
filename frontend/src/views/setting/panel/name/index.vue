@@ -1,40 +1,26 @@
 <template>
-    <div>
-        <el-drawer v-model="drawerVisible" :destroy-on-close="true" :close-on-click-modal="false" size="30%">
-            <template #header>
-                <DrawerHeader :header="$t('setting.title')" :back="handleClose" />
-            </template>
-            <el-form ref="formRef" label-position="top" :model="form" @submit.prevent v-loading="loading">
-                <el-row type="flex" justify="center">
-                    <el-col :span="22">
-                        <el-form-item :label="$t('setting.title')" prop="panelName" :rules="Rules.requiredInput">
-                            <el-input clearable v-model="form.panelName" />
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-            </el-form>
-            <template #footer>
-                <span class="dialog-footer">
-                    <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                    <el-button :disabled="loading" type="primary" @click="onSavePanelName(formRef)">
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
-            </template>
-        </el-drawer>
-    </div>
+    <DrawerPro v-model="drawerVisible" :header="$t('setting.title')" @close="handleClose" size="small">
+        <el-form ref="formRef" label-position="top" :model="form" :rules="rules" @submit.prevent v-loading="loading">
+            <el-form-item :label="$t('setting.title')" prop="panelName">
+                <el-input clearable v-model="form.panelName" />
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
+            <el-button :disabled="loading" type="primary" @click="onSavePanelName(formRef)">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
+        </template>
+    </DrawerPro>
 </template>
 <script lang="ts" setup>
-import { computed, reactive, ref } from 'vue';
+import { reactive, ref } from 'vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { updateSetting } from '@/api/modules/setting';
 import { FormInstance } from 'element-plus';
-import { Rules } from '@/global/form-rules';
-import { GlobalStore } from '@/store';
-import DrawerHeader from '@/components/drawer-header/index.vue';
-const globalStore = GlobalStore();
-const themeConfig = computed(() => globalStore.themeConfig);
+import { useGlobalStore } from '@/composables/useGlobalStore';
+const { themeConfig } = useGlobalStore();
 
 const emit = defineEmits<{ (e: 'search'): void }>();
 
@@ -47,6 +33,20 @@ const loading = ref();
 const form = reactive({
     panelName: '',
 });
+const rules = reactive({
+    panelName: [{ validator: checkPanelName, trigger: 'blur', required: true }],
+});
+
+function checkPanelName(rule: any, value: any, callback: any) {
+    if (value === '') {
+        return callback(new Error(i18n.global.t('setting.titleHelper')));
+    }
+    const reg = /^[a-zA-Z0-9\u4e00-\u9fa5 .,:!@#%&^*_+[\]{}~\-=?，。！｜？：；「」『』【】（）《》·]{3,30}$/;
+    if (!reg.test(value)) {
+        return callback(new Error(i18n.global.t('setting.titleHelper')));
+    }
+    callback();
+}
 
 const formRef = ref<FormInstance>();
 
@@ -61,7 +61,7 @@ const onSavePanelName = async (formEl: FormInstance | undefined) => {
         if (!valid) return;
         await updateSetting({ key: 'PanelName', value: form.panelName })
             .then(async () => {
-                globalStore.setThemeConfig({ ...themeConfig.value, panelName: form.panelName });
+                themeConfig.value = { ...themeConfig.value, panelName: form.panelName };
                 document.title = form.panelName;
                 MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
                 loading.value = false;

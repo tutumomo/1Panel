@@ -3,11 +3,12 @@ import { Layout } from '@/routers/constant';
 const hostRouter = {
     sort: 7,
     path: '/hosts',
+    name: 'System-Menu',
     component: Layout,
     redirect: '/hosts/security',
     meta: {
         icon: 'p-host',
-        title: 'menu.host',
+        title: 'menu.system',
     },
     children: [
         {
@@ -16,8 +17,9 @@ const hostRouter = {
             props: true,
             component: () => import('@/views/host/file-management/index.vue'),
             meta: {
+                icon: 'p-file-menu',
                 title: 'menu.files',
-                requiresAuth: false,
+                permission: 'host_file_view',
             },
         },
         {
@@ -25,49 +27,103 @@ const hostRouter = {
             name: 'Monitorx',
             component: () => import('@/views/host/monitor/monitor/index.vue'),
             meta: {
+                icon: 'p-system-monitor-menu',
+                activeMenu: '/hosts/monitor/monitor',
                 title: 'menu.monitor',
-                requiresAuth: false,
+                permission: 'host_monitor_view',
+            },
+        },
+        {
+            path: '/hosts/monitor/export',
+            name: 'HostMonitorExport',
+            component: () => import('@/views/host/monitor/export/index.vue'),
+            hidden: true,
+            meta: {
+                activeMenu: '/hosts/monitor/monitor',
+                title: 'menu.monitor',
+                detail: 'commons.button.export',
+                permission: 'host_monitor_view',
             },
         },
         {
             path: '/hosts/monitor/setting',
-            name: 'MonitorSetting',
+            name: 'HostMonitorSetting',
             component: () => import('@/views/host/monitor/setting/index.vue'),
             hidden: true,
             meta: {
                 activeMenu: '/hosts/monitor/monitor',
                 title: 'menu.monitor',
-                requiresAuth: false,
+                detail: 'commons.button.set',
+                permission: 'host_monitor_view',
             },
         },
         {
-            path: '/hosts/terminal',
-            name: 'Terminal',
-            props: true,
-            component: () => import('@/views/host/terminal/index.vue'),
-            meta: {
-                title: 'menu.terminal',
-                keepAlive: true,
-                requiresAuth: false,
-            },
-        },
-        {
-            path: '/hosts/firewall/port',
+            path: '/hosts/firewall/rules',
             name: 'FirewallPort',
-            component: () => import('@/views/host/firewall/port/index.vue'),
+            component: () => import('@/views/host/firewall/rule/index.vue'),
             meta: {
+                icon: 'p-firewalld-menu',
+                activeMenu: '/hosts/firewall/rules',
                 title: 'menu.firewall',
-                requiresAuth: false,
+                permission: 'host_firewall_view',
             },
         },
         {
-            path: '/hosts/firewall/ip',
-            name: 'FirewallIP',
-            component: () => import('@/views/host/firewall/ip/index.vue'),
+            path: '/hosts/firewall/docker',
+            name: 'FirewallDockerGuard',
+            component: () => import('@/views/host/firewall/docker/index.vue'),
             hidden: true,
             meta: {
-                activeMenu: '/hosts/firewall/port',
-                requiresAuth: false,
+                activeMenu: '/hosts/firewall/rules',
+                parent: 'menu.firewall',
+                title: 'firewall.dockerGuard',
+                permission: 'host_firewall_view',
+            },
+        },
+        {
+            path: '/hosts/firewall/forward',
+            name: 'FirewallForward',
+            component: () => import('@/views/host/firewall/forward/index.vue'),
+            hidden: true,
+            meta: {
+                activeMenu: '/hosts/firewall/rules',
+                parent: 'menu.firewall',
+                title: 'firewall.forwardRule',
+                permission: 'host_firewall_view',
+            },
+        },
+        {
+            path: '/hosts/firewall/setting',
+            name: 'FirewallSetting',
+            component: () => import('@/views/host/firewall/setting/index.vue'),
+            hidden: true,
+            meta: {
+                activeMenu: '/hosts/firewall/rules',
+                parent: 'menu.firewall',
+                title: 'commons.button.set',
+                permission: 'host_firewall_view',
+            },
+        },
+        {
+            path: '/hosts/disk',
+            name: 'Disk',
+            props: true,
+            component: () => import('@/views/host/disk-management/disk/index.vue'),
+            meta: {
+                icon: 'p-disk-menu',
+                title: 'menu.disk',
+                permission: 'host_disk_view',
+            },
+        },
+        {
+            path: '/hosts/network',
+            name: 'NetworkManage',
+            component: () => import('@/views/host/network/index.vue'),
+            meta: {
+                icon: 'p-exchange-menu',
+                activeMenu: '/hosts/network',
+                title: 'networkManage.title',
+                permission: 'host_network_view',
             },
         },
         {
@@ -75,10 +131,11 @@ const hostRouter = {
             name: 'Process',
             component: () => import('@/views/host/process/process/index.vue'),
             meta: {
+                icon: 'p-process-menu',
                 title: 'menu.processManage',
+                detail: 'menu.process',
                 activeMenu: '/hosts/process/process',
-                keepAlive: true,
-                requiresAuth: false,
+                permission: 'host_process_view',
             },
         },
         {
@@ -87,8 +144,10 @@ const hostRouter = {
             hidden: true,
             component: () => import('@/views/host/process/network/index.vue'),
             meta: {
+                parent: 'menu.processManage',
+                title: 'menu.network',
                 activeMenu: '/hosts/process/process',
-                requiresAuth: false,
+                permission: 'host_process_view',
             },
         },
         {
@@ -96,10 +155,11 @@ const hostRouter = {
             name: 'SSH',
             component: () => import('@/views/host/ssh/ssh/index.vue'),
             meta: {
+                icon: 'p-ssh-menu',
                 title: 'menu.ssh',
+                detail: 'menu.config',
                 activeMenu: '/hosts/ssh/ssh',
-                keepAlive: true,
-                requiresAuth: false,
+                permission: 'host_ssh_view',
             },
         },
         {
@@ -108,8 +168,10 @@ const hostRouter = {
             component: () => import('@/views/host/ssh/log/index.vue'),
             hidden: true,
             meta: {
+                parent: 'menu.ssh',
+                title: 'ssh.loginLogs',
                 activeMenu: '/hosts/ssh/ssh',
-                requiresAuth: false,
+                permission: 'host_ssh_view',
             },
         },
         {
@@ -118,8 +180,10 @@ const hostRouter = {
             component: () => import('@/views/host/ssh/session/index.vue'),
             hidden: true,
             meta: {
+                parent: 'menu.ssh',
+                title: 'ssh.session',
                 activeMenu: '/hosts/ssh/ssh',
-                requiresAuth: false,
+                permission: 'host_ssh_view',
             },
         },
     ],

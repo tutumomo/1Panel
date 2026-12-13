@@ -1,6 +1,17 @@
 import { CommonModel, ReqPage } from '.';
 
 export namespace Host {
+    export interface PasswordlessConfig {
+        addr: string;
+        port: number;
+        user: string;
+        authMode: string;
+        password?: string;
+        privateKey?: string;
+        passPhrase?: string;
+        useProxy?: boolean;
+    }
+
     export interface HostTree {
         id: number;
         label: string;
@@ -25,6 +36,9 @@ export namespace Host {
         description: string;
     }
     export interface HostOperate {
+        configurePasswordless?: boolean;
+        bootstrapAuth?: string;
+        isLocal: boolean;
         id: number;
         name: string;
         groupID: number;
@@ -40,12 +54,18 @@ export namespace Host {
         description: string;
     }
     export interface HostConnTest {
+        configurePasswordless?: boolean;
+        bootstrapAuth?: string;
+        isLocal: boolean;
         addr: string;
         port: number;
         user: string;
         authMode: string;
         privateKey: string;
+        passPhrase: string;
         password: string;
+
+        localSSHConnShow: string;
     }
     export interface GroupChange {
         id: number;
@@ -55,70 +75,62 @@ export namespace Host {
         info?: string;
     }
     export interface SearchWithPage extends ReqPage {
+        userFilter?: string;
+        orderBy?: string;
+        order?: string;
         groupID: number;
         info?: string;
     }
 
-    export interface FirewallBase {
-        name: string;
-        status: string;
-        version: string;
-        pingStatus: string;
+    export interface MonitorSetting {
+        gpuMonitorStatus: string;
+        gpuMonitorStoreDays: string;
+        gpuMonitorInterval: string;
+        defaultNetwork: string;
+        defaultIO: string;
+        monitorStatus: string;
+        monitorStoreDays: string;
+        monitorInterval: string;
     }
-    export interface RuleSearch extends ReqPage {
-        status: string;
-        strategy: string;
-        info: string;
-        type: string;
+    export interface MonitorData {
+        param: string;
+        date: Array<Date>;
+        value: Array<any>;
     }
-    export interface RuleInfo extends ReqPage {
-        family: string;
-        address: string;
-        port: string;
-        protocol: string;
-        strategy: string;
-
-        usedStatus: string;
-        description: string;
-    }
-    export interface UpdateDescription {
-        address: string;
-        port: string;
-        protocol: string;
-        strategy: string;
-        description: string;
-    }
-    export interface RulePort {
-        operation: string;
-        address: string;
-        port: string;
-        source: string;
-        protocol: string;
-        strategy: string;
-        description: string;
-    }
-    export interface RuleIP {
-        operation: string;
-        address: string;
-        strategy: string;
-        description: string;
-    }
-    export interface UpdatePortRule {
-        oldRule: RulePort;
-        newRule: RulePort;
-    }
-    export interface UpdateAddrRule {
-        oldRule: RuleIP;
-        newRule: RuleIP;
-    }
-    export interface BatchRule {
-        type: string;
-        rules: Array<RulePort>;
+    export interface MonitorSearch {
+        param: string;
+        io: string;
+        network: string;
+        startTime: Date;
+        endTime: Date;
     }
 
+    export interface RuntimeDiagnosticsSummary {
+        rss: number;
+        heapAlloc: number;
+        heapObjects: number;
+        goroutines: number;
+    }
+    export interface RuntimeGoroutineGroup {
+        state: string;
+        top: string;
+        count: number;
+        stack: string[];
+    }
+    export interface RuntimeGoroutineSnapshot {
+        total: number;
+        groupCount: number;
+        truncated: boolean;
+        capturedAt: string;
+        goroutines: RuntimeGoroutineGroup[];
+    }
+    export interface RuntimeProfileCreate {
+        type: 'cpu' | 'heap' | 'goroutine' | 'mutex' | 'block';
+        duration: number;
+    }
     export interface SSHInfo {
         autoStart: boolean;
-        status: string;
+        isActive: boolean;
         message: string;
         port: string;
         listenAddress: string;
@@ -128,40 +140,40 @@ export namespace Host {
         primaryKey: string;
         permitRootLogin: string;
         useDNS: string;
+        currentUser: string;
     }
     export interface SSHUpdate {
         key: string;
-        oldValue: string;
         newValue: string;
     }
-    export interface SSHGenerate {
+    export interface RootCert {
+        name: string;
+        mode: string;
         encryptionMode: string;
-        password: string;
+        passPhrase: string;
+        privateKey: string;
+        publicKey: string;
+        description: string;
+    }
+    export interface RootCertInfo {
+        id: number;
+        createAt: Date;
+        name: string;
+        mode: string;
+        encryptionMode: string;
+        passPhrase: string;
+        description: string;
+        publicKey: string;
+        privateKey: string;
     }
     export interface searchSSHLog extends ReqPage {
         info: string;
         status: string;
+        startTime?: string | Date;
+        endTime?: string | Date;
     }
     export interface analysisSSHLog extends ReqPage {
         orderBy: string;
-    }
-    export interface logAnalysisRes {
-        total: number;
-        items: Array<logAnalysis>;
-        successfulCount: number;
-        failedCount: number;
-    }
-    export interface sshLog {
-        logs: Array<sshHistory>;
-        successfulCount: number;
-        failedCount: number;
-    }
-    export interface logAnalysis {
-        address: string;
-        area: string;
-        successfulCount: number;
-        failedCount: number;
-        status: string;
     }
     export interface sshHistory {
         date: Date;
@@ -172,5 +184,59 @@ export namespace Host {
         port: string;
         status: string;
         message: string;
+    }
+
+    export interface DiskBasicInfo {
+        device: string;
+        size: string;
+        model: string;
+        diskType: string;
+        isRemovable: boolean;
+        isSystem: boolean;
+        filesystem: string;
+        used: string;
+        avail: string;
+        usePercent: number;
+        mountPoint: string;
+        isMounted: boolean;
+        serial: string;
+    }
+
+    export interface DiskInfo extends DiskBasicInfo {
+        partitions?: DiskBasicInfo[];
+    }
+
+    export interface CompleteDiskInfo {
+        disks: DiskInfo[];
+        unpartitionedDisks: DiskBasicInfo[];
+        systemDisks?: DiskInfo[];
+        totalDisks: number;
+        totalCapacity: number;
+    }
+
+    export interface DiskPartition {
+        device: string;
+        filesystem: string;
+        label: string;
+        autoMount: boolean;
+        mountPoint: string;
+        noFail: boolean;
+    }
+
+    export interface DiskMount {
+        device: string;
+        mountPoint: string;
+        filesystem?: string;
+    }
+
+    export interface DiskUmount {
+        mountPoint: string;
+    }
+
+    export interface ComponentInfo {
+        exists: boolean;
+        version: string;
+        path: string;
+        error: string;
     }
 }

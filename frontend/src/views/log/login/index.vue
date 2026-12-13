@@ -1,67 +1,40 @@
 <template>
     <div>
         <LayoutContent v-loading="loading" :title="$t('logs.login')">
-            <template #toolbar>
-                <el-row>
-                    <el-col :xs="24" :sm="16" :md="16" :lg="16" :xl="16">
-                        <el-button class="tag-button no-active" @click="onChangeRoute('OperationLog')">
-                            {{ $t('logs.operation') }}
-                        </el-button>
-                        <el-button class="tag-button" type="primary" @click="onChangeRoute('LoginLog')">
-                            {{ $t('logs.login') }}
-                        </el-button>
-                        <el-button class="tag-button no-active" @click="onChangeRoute('SystemLog')">
-                            {{ $t('logs.system') }}
-                        </el-button>
-                    </el-col>
-                    <el-col :xs="24" :sm="8" :md="8" :lg="8" :xl="8">
-                        <div class="flx-align-center">
-                            <div class="search-button">
-                                <el-input
-                                    v-model="searchIP"
-                                    clearable
-                                    @clear="search()"
-                                    suffix-icon="Search"
-                                    @keyup.enter="search()"
-                                    @change="search()"
-                                    :placeholder="$t('commons.button.search') + ' ip'"
-                                ></el-input>
-                            </div>
-                            <TableSetting @search="search()" />
-                        </div>
-                    </el-col>
-                </el-row>
-            </template>
-
             <template #search>
-                <div class="flx-align-center">
-                    <el-select v-model="searchStatus" @change="search()" clearable>
-                        <template #prefix>{{ $t('commons.table.status') }}</template>
-                        <el-option :label="$t('commons.table.all')" value=""></el-option>
-                        <el-option :label="$t('commons.status.success')" value="Success"></el-option>
-                        <el-option :label="$t('commons.status.failed')" value="Failed"></el-option>
-                    </el-select>
-
-                    <el-button type="primary" plain @click="onClean()" style="margin-left: 10px">
-                        {{ $t('logs.deleteLogs') }}
-                    </el-button>
-                </div>
+                <LogRouter current="LoginLog" />
+            </template>
+            <template #leftToolBar>
+                <el-button v-permission type="primary" plain @click="onClean()">
+                    {{ $t('logs.deleteLogs') }}
+                </el-button>
+            </template>
+            <template #rightToolBar>
+                <el-select v-model="searchStatus" @change="search()" clearable class="p-w-200">
+                    <template #prefix>{{ $t('commons.table.status') }}</template>
+                    <el-option :label="$t('commons.table.all')" value=""></el-option>
+                    <el-option :label="$t('commons.status.success')" value="Success"></el-option>
+                    <el-option :label="$t('commons.status.failed')" value="Failed"></el-option>
+                </el-select>
+                <TableSearch @search="search()" v-model:searchName="searchInfo" />
+                <TableRefresh @search="search()" />
+                <TableSetting title="login-log-refresh" @search="search()" />
             </template>
             <template #main>
-                <ComplexTable :pagination-config="paginationConfig" :data="data" @search="search">
+                <ComplexTable
+                    :cache-pagination="false"
+                    :pagination-config="paginationConfig"
+                    :data="data"
+                    @search="search"
+                    :heightDiff="330"
+                >
                     <el-table-column :label="$t('logs.loginIP')" prop="ip" />
+                    <el-table-column v-if="isEnterprise" :label="$t('commons.login.username')" prop="user" />
                     <el-table-column :label="$t('logs.loginAddress')" prop="address" />
                     <el-table-column :label="$t('logs.loginAgent')" show-overflow-tooltip prop="agent" />
                     <el-table-column :label="$t('logs.loginStatus')" prop="status">
                         <template #default="{ row }">
-                            <div v-if="row.status === 'Success'">
-                                <el-tag type="success">{{ $t('commons.status.success') }}</el-tag>
-                            </div>
-                            <div v-else>
-                                <el-tooltip class="box-item" effect="dark" :content="row.message" placement="top-start">
-                                    <el-tag type="danger">{{ $t('commons.status.failed') }}</el-tag>
-                                </el-tooltip>
-                            </div>
+                            <Status :status="row.status" :msg="loadMsg(row.message)" />
                         </template>
                     </el-table-column>
                     <el-table-column
@@ -78,31 +51,37 @@
 </template>
 
 <script setup lang="ts">
-import TableSetting from '@/components/table-setting/index.vue';
+import { useSearchState } from '@/utils/search-reset';
 import ConfirmDialog from '@/components/confirm-dialog/index.vue';
-import { dateFormat } from '@/utils/util';
+import LogRouter from '@/views/log/router/index.vue';
+import { dateFormat } from '@/utils/date';
 import { cleanLogs, getLoginLogs } from '@/api/modules/log';
-import { onMounted, reactive, ref } from '@vue/runtime-core';
+import { toRef, onMounted, reactive, ref } from 'vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
-import { useRouter } from 'vue-router';
-const router = useRouter();
+import { useGlobalStore } from '@/composables/useGlobalStore';
+
+const { isEnterprise } = useGlobalStore();
 
 const loading = ref();
 const data = ref();
 const confirmDialogRef = ref();
 const paginationConfig = reactive({
-    cacheSizeKey: 'login-log-page-size',
     currentPage: 1,
-    pageSize: 10,
+    pageSize: 20,
     total: 0,
 });
-const searchIP = ref<string>('');
+const searchInfo = ref<string>('');
+useSearchState(
+    'log/login/index',
+    { search: searchInfo, page: toRef(paginationConfig, 'currentPage'), pageSize: toRef(paginationConfig, 'pageSize') },
+    { onRevisit: () => search() },
+);
 const searchStatus = ref<string>('');
 
 const search = async () => {
     let params = {
-        ip: searchIP.value,
+        info: searchInfo.value,
         status: searchStatus.value,
         page: paginationConfig.currentPage,
         pageSize: paginationConfig.pageSize,
@@ -119,10 +98,6 @@ const search = async () => {
         });
 };
 
-const onChangeRoute = async (addr: string) => {
-    router.push({ name: addr });
-};
-
 const onClean = async () => {
     let params = {
         header: i18n.global.t('logs.deleteLogs'),
@@ -130,6 +105,16 @@ const onClean = async () => {
         submitInputInfo: i18n.global.t('logs.deleteLogs'),
     };
     confirmDialogRef.value!.acceptParams(params);
+};
+
+const loadMsg = (msg: string) => {
+    if (msg === 'ErrAuth') {
+        return i18n.global.t('commons.login.errorAuthInfo');
+    }
+    if (msg === 'ErrMFA') {
+        return i18n.global.t('commons.login.errorMfaInfo');
+    }
+    return msg;
 };
 
 const onSubmitClean = async () => {

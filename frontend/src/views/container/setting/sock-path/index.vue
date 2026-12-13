@@ -1,9 +1,6 @@
 <template>
     <div>
-        <el-drawer v-model="drawerVisible" :destroy-on-close="true" :close-on-click-modal="false" size="30%">
-            <template #header>
-                <DrawerHeader :header="$t('container.sockPath')" :back="handleClose" />
-            </template>
+        <DrawerPro v-model="drawerVisible" :header="$t('container.sockPath')" @close="handleClose" size="small">
             <el-form
                 ref="formRef"
                 label-position="top"
@@ -12,36 +9,32 @@
                 @submit.prevent
                 v-loading="loading"
             >
-                <el-row type="flex" justify="center">
-                    <el-col :span="22">
-                        <el-form-item :label="$t('container.sockPath')" prop="dockerSockPath">
-                            <el-input placeholder="unix:///var/run/docker.sock" v-model="form.dockerSockPath">
-                                <template #prepend>
-                                    <FileList @choose="loadBuildDir"></FileList>
-                                </template>
-                            </el-input>
-                            <span class="input-help">{{ $t('container.sockPathHelper1') }}</span>
-                        </el-form-item>
-                    </el-col>
-                </el-row>
+                <el-form-item :label="$t('container.sockPath')" prop="dockerSockPath">
+                    <el-input v-model="form.dockerSockPath">
+                        <template #prepend>unix://</template>
+                        <template #append>
+                            <el-button icon="Folder" @click="fileRef.acceptParams({})" />
+                        </template>
+                    </el-input>
+                    <span class="input-help">{{ $t('container.sockPathHelper1') }}</span>
+                </el-form-item>
             </el-form>
             <template #footer>
-                <span class="dialog-footer">
-                    <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                    <el-button :disabled="loading" type="primary" @click="onSubmit(formRef)">
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
+                <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
+                <el-button :disabled="loading" type="primary" @click="onSubmit(formRef)">
+                    {{ $t('commons.button.confirm') }}
+                </el-button>
             </template>
-        </el-drawer>
+        </DrawerPro>
+        <FileList ref="fileRef" @choose="loadBuildDir" />
     </div>
 </template>
 <script lang="ts" setup>
 import { reactive, ref } from 'vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
-import { updateSetting } from '@/api/modules/setting';
-import DrawerHeader from '@/components/drawer-header/index.vue';
+import FileList from '@/components/file-list/index.vue';
+import { updateAgentSetting } from '@/api/modules/setting';
 import { ElMessageBox, FormInstance } from 'element-plus';
 
 const emit = defineEmits<{ (e: 'search'): void }>();
@@ -51,9 +44,11 @@ interface DialogProps {
 }
 const drawerVisible = ref();
 const loading = ref();
+const fileRef = ref();
 
 const form = reactive({
     dockerSockPath: '',
+    currentPath: '',
 });
 const formRef = ref<FormInstance>();
 const rules = reactive({
@@ -68,7 +63,8 @@ function checkSockPath(rule: any, value: any, callback: any) {
 }
 
 const acceptParams = (params: DialogProps): void => {
-    form.dockerSockPath = params.dockerSockPath;
+    form.dockerSockPath = params.dockerSockPath.replaceAll('unix://', '');
+    form.currentPath = params.dockerSockPath.replaceAll('unix://', '');
     drawerVisible.value = true;
 };
 
@@ -80,11 +76,22 @@ const onSubmit = async (formEl: FormInstance | undefined) => {
     if (!formEl) return;
     formEl.validate(async (valid) => {
         if (!valid) return;
-        ElMessageBox.confirm(i18n.global.t('container.sockPathMsg'), i18n.global.t('container.sockPath'), {
-            confirmButtonText: i18n.global.t('commons.button.confirm'),
-            cancelButtonText: i18n.global.t('commons.button.cancel'),
-            type: 'info',
-        }).then(async () => {
+        ElMessageBox.confirm(
+            `
+            <div style="line-height: 1.6;">
+                <ul style="padding-left: 18px; margin: 0;">
+                    <li>${i18n.global.t('container.restartHelper')}</li>
+                    <li>${i18n.global.t('container.sockPathMsg')}</li>
+                </ul>
+            </div>
+            `,
+            i18n.global.t('container.sockPath'),
+            {
+                confirmButtonText: i18n.global.t('commons.button.confirm'),
+                cancelButtonText: i18n.global.t('commons.button.cancel'),
+                dangerouslyUseHTMLString: true,
+            },
+        ).then(async () => {
             loading.value = true;
             let params = {
                 key: 'DockerSockPath',
@@ -92,7 +99,7 @@ const onSubmit = async (formEl: FormInstance | undefined) => {
                     ? form.dockerSockPath
                     : 'unix://' + form.dockerSockPath,
             };
-            await updateSetting(params)
+            await updateAgentSetting(params)
                 .then(() => {
                     loading.value = false;
                     handleClose();

@@ -1,55 +1,71 @@
 <template>
     <div v-loading="loading">
-        <el-card v-if="dockerStatus != 'Running'" class="mask-prompt">
-            <span>{{ $t('container.serviceUnavailable') }}</span>
-            <el-button type="primary" link class="bt" @click="goSetting">【 {{ $t('container.setting') }} 】</el-button>
-            <span>{{ $t('container.startIn') }}</span>
-        </el-card>
+        <docker-status
+            v-model:isActive="isActive"
+            v-model:isExist="isExist"
+            v-model:loading="loading"
+            @search="search"
+        />
 
-        <LayoutContent :title="$t('container.composeTemplate')" :class="{ mask: dockerStatus != 'Running' }">
-            <template #toolbar>
-                <el-row>
-                    <el-col :span="16">
-                        <el-button type="primary" @click="onOpenDialog('create')">
-                            {{ $t('container.createComposeTemplate') }}
-                        </el-button>
-                        <el-button type="primary" plain :disabled="selects.length === 0" @click="onBatchDelete(null)">
-                            {{ $t('commons.button.delete') }}
-                        </el-button>
-                    </el-col>
-                    <el-col :span="8">
-                        <TableSetting @search="search()" />
-                        <div class="search-button">
-                            <el-input
-                                v-model="searchName"
-                                clearable
-                                @clear="search()"
-                                suffix-icon="Search"
-                                @keyup.enter="search()"
-                                @change="search()"
-                                :placeholder="$t('commons.button.search')"
-                            ></el-input>
-                        </div>
-                    </el-col>
-                </el-row>
+        <LayoutContent v-if="isExist" :title="$t('container.composeTemplate', 2)" :class="{ mask: !isActive }">
+            <template #leftToolBar>
+                <el-button v-permission type="primary" @click="onOpenDialog('create')">
+                    {{ $t('commons.button.create') }}
+                </el-button>
+                <el-button
+                    v-permission
+                    type="primary"
+                    plain
+                    :disabled="selects.length === 0"
+                    @click="onBatchDelete(null)"
+                >
+                    {{ $t('commons.button.delete') }}
+                </el-button>
+
+                <el-button-group>
+                    <el-button v-permission @click="onImport">
+                        {{ $t('commons.button.import') }}
+                    </el-button>
+                    <el-button v-permission :disabled="selects.length === 0" @click="onExport">
+                        {{ $t('commons.button.export') }}
+                    </el-button>
+                </el-button-group>
+            </template>
+            <template #rightToolBar>
+                <TableSearch @search="search()" v-model:searchName="searchName" />
+                <TableRefresh @search="search()" />
+                <TableSetting title="template-refresh" @search="search()" />
             </template>
             <template #main>
                 <ComplexTable
+                    :selection-context="() => [searchName]"
+                    row-key="id"
+                    :cache-pagination="false"
                     :pagination-config="paginationConfig"
                     v-model:selects="selects"
                     :data="data"
                     @search="search"
+                    :heightDiff="300"
                 >
                     <el-table-column type="selection" fix />
-                    <el-table-column :label="$t('commons.table.name')" min-width="100" prop="name" fix>
+                    <el-table-column
+                        :label="$t('commons.table.name')"
+                        min-width="100"
+                        prop="name"
+                        sortable
+                        fix
+                        show-overflow-tooltip
+                    >
                         <template #default="{ row }">
-                            <Tooltip @click="onOpenDetail(row)" :text="row.name" />
+                            <el-text type="primary" class="cursor-pointer" @click="onOpenDetail(row)">
+                                {{ row.name }}
+                            </el-text>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('container.description')" prop="description" min-width="200" fix />
+                    <el-table-column :label="$t('commons.table.description')" prop="description" min-width="200" fix />
                     <el-table-column :label="$t('commons.table.createdAt')" min-width="80" fix>
                         <template #default="{ row }">
-                            {{ dateFormatSimple(row.createdAt) }}
+                            {{ dateFormat(0, 0, row.createdAt) }}
                         </template>
                     </el-table-column>
                     <fu-table-operations :buttons="buttons" :label="$t('commons.table.operate')" />
@@ -58,60 +74,53 @@
         </LayoutContent>
 
         <OpDialog ref="opRef" @search="search" />
+        <OpDialog ref="opRef" @search="search" />
+        <ImportDialog @search="search" ref="dialogImportRef" />
         <DetailDialog ref="detailRef" />
         <OperatorDialog @search="search" ref="dialogRef" />
     </div>
 </template>
 
 <script lang="ts" setup>
-import Tooltip from '@/components/tooltip/index.vue';
-import OpDialog from '@/components/del-dialog/index.vue';
-import TableSetting from '@/components/table-setting/index.vue';
-import { reactive, onMounted, ref } from 'vue';
-import { dateFormatSimple } from '@/utils/util';
+import { useSearchState } from '@/utils/search-reset';
+import { toRef, reactive, ref } from 'vue';
+import { dateFormat, getCurrentDateFormatted } from '@/utils/date';
+import { downloadWithContent } from '@/utils/file';
 import { Container } from '@/api/interface/container';
 import DetailDialog from '@/views/container/template/detail/index.vue';
+import ImportDialog from '@/views/container/template/import/index.vue';
 import OperatorDialog from '@/views/container/template/operator/index.vue';
-import { deleteComposeTemplate, loadDockerStatus, searchComposeTemplate } from '@/api/modules/container';
+import { deleteComposeTemplate, searchComposeTemplate } from '@/api/modules/container';
+import DockerStatus from '@/views/container/docker-status/index.vue';
 import i18n from '@/lang';
-import router from '@/routers';
 
 const loading = ref();
 const data = ref();
 const selects = ref<any>([]);
 
+const dialogImportRef = ref();
+const detailRef = ref();
+const dialogRef = ref();
+const opRef = ref();
+const isActive = ref(false);
+const isExist = ref(false);
+
 const paginationConfig = reactive({
-    cacheSizeKey: 'compose-template-page-size',
     currentPage: 1,
-    pageSize: 10,
+    pageSize: 20,
     total: 0,
 });
 const searchName = ref();
-
-const detailRef = ref();
-const opRef = ref();
-
-const dockerStatus = ref('Running');
-const loadStatus = async () => {
-    loading.value = true;
-    await loadDockerStatus()
-        .then((res) => {
-            loading.value = false;
-            dockerStatus.value = res.data;
-            if (dockerStatus.value === 'Running') {
-                search();
-            }
-        })
-        .catch(() => {
-            dockerStatus.value = 'Failed';
-            loading.value = false;
-        });
-};
-const goSetting = async () => {
-    router.push({ name: 'ContainerSetting' });
-};
+useSearchState(
+    'container/template/index',
+    { search: searchName, page: toRef(paginationConfig, 'currentPage'), pageSize: toRef(paginationConfig, 'pageSize') },
+    { onRevisit: () => search() },
+);
 
 const search = async () => {
+    if (!isActive.value || !isExist.value) {
+        return;
+    }
     let params = {
         info: searchName.value,
         page: paginationConfig.currentPage,
@@ -133,13 +142,36 @@ const onOpenDetail = async (row: Container.TemplateInfo) => {
     detailRef.value.acceptParams({ content: row.content });
 };
 
-const dialogRef = ref();
+const onImport = () => {
+    dialogImportRef.value.acceptParams();
+};
+
+const onExport = () => {
+    ElMessageBox.confirm(
+        i18n.global.t('container.exportHelper', [selects.value.length]),
+        i18n.global.t('commons.button.export'),
+        {
+            confirmButtonText: i18n.global.t('commons.button.confirm'),
+            cancelButtonText: i18n.global.t('commons.button.cancel'),
+        },
+    ).then(async () => {
+        const exportData = selects.value.map((item: Container.TemplateInfo) => ({
+            name: item.name,
+            description: item.description,
+            content: item.content,
+        }));
+        const content = JSON.stringify(exportData, null, 2);
+        const fileName = `1panel-docker-compose-template-${getCurrentDateFormatted()}.json`;
+        downloadWithContent(content, fileName);
+    });
+};
+
 const onOpenDialog = async (
     title: string,
     rowData: Partial<Container.TemplateInfo> = {
         name: '',
+        content: '',
         description: '',
-        path: '',
     },
 ) => {
     let params = {
@@ -176,6 +208,7 @@ const onBatchDelete = async (row: Container.RepoInfo | null) => {
 const buttons = [
     {
         label: i18n.global.t('commons.button.edit'),
+        permission: true,
         disabled: (row: Container.RepoInfo) => {
             return row.downloadUrl === 'docker.io';
         },
@@ -185,6 +218,7 @@ const buttons = [
     },
     {
         label: i18n.global.t('commons.button.delete'),
+        permission: true,
         disabled: (row: Container.RepoInfo) => {
             return row.downloadUrl === 'docker.io';
         },
@@ -193,8 +227,4 @@ const buttons = [
         },
     },
 ];
-
-onMounted(() => {
-    loadStatus();
-});
 </script>

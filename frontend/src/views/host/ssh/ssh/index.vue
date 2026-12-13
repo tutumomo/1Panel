@@ -2,42 +2,45 @@
     <div v-loading="loading">
         <FireRouter />
 
-        <div class="app-status" style="margin-top: 20px">
+        <div class="app-status card-interval">
             <el-card>
-                <div>
-                    <el-tag style="float: left" effect="dark" type="success">SSH</el-tag>
-                    <el-tag round class="status-content" v-if="form.status === 'Enable'" type="success">
-                        {{ $t('commons.status.running') }}
-                    </el-tag>
-                    <el-popover
-                        v-if="form.status === 'Disable'"
-                        placement="top-start"
-                        trigger="hover"
-                        width="450"
-                        :content="form.message"
-                    >
-                        <template #reference>
-                            <el-tag round class="status-content" v-if="form.status === 'Disable'" type="info">
-                                {{ $t('commons.status.stopped') }}
-                            </el-tag>
-                        </template>
-                    </el-popover>
-                    <span class="buttons">
-                        <el-button v-if="form.status === 'Enable'" type="primary" @click="onOperate('stop')" link>
+                <div class="flex w-full flex-col gap-4 md:flex-row">
+                    <div class="flex flex-wrap gap-4 ml-3">
+                        <el-tag class="float-left" effect="dark" type="success">SSH</el-tag>
+                        <Status class="mt-0.5" :status="form.isActive ? 'enable' : 'disable'" :msg="form.message" />
+                    </div>
+                    <div class="mt-0.5">
+                        <el-button
+                            v-if="form.isActive"
+                            type="primary"
+                            v-permission
+                            v-node-admin
+                            @click="onOperate('stop')"
+                            link
+                        >
                             {{ $t('commons.button.stop') }}
                         </el-button>
-                        <el-button v-if="form.status === 'Disable'" type="primary" @click="onOperate('start')" link>
+                        <el-button
+                            v-if="!form.isActive"
+                            type="primary"
+                            v-permission
+                            v-node-admin
+                            @click="onOperate('start')"
+                            link
+                        >
                             {{ $t('commons.button.start') }}
                         </el-button>
                         <el-divider direction="vertical" />
-                        <el-button type="primary" @click="onOperate('restart')" link>
-                            {{ $t('container.restart') }}
+                        <el-button v-permission v-node-admin type="primary" @click="onOperate('restart')" link>
+                            {{ $t('commons.button.restart') }}
                         </el-button>
                         <el-divider direction="vertical" />
                         <el-button type="primary" link>
                             {{ $t('ssh.autoStart') }}
                         </el-button>
                         <el-switch
+                            v-permission
+                            v-node-admin
                             size="small"
                             class="ml-2"
                             inactive-value="disable"
@@ -45,25 +48,29 @@
                             @change="onOperate(autoStart)"
                             v-model="autoStart"
                         />
-                    </span>
+                    </div>
                 </div>
             </el-card>
         </div>
 
-        <LayoutContent style="margin-top: 20px" :title="$t('menu.config')" :divider="true">
-            <template #main>
+        <LayoutContent>
+            <template #leftToolBar>
                 <el-radio-group v-model="confShowType" @change="changeMode">
-                    <el-radio-button label="base">{{ $t('database.baseConf') }}</el-radio-button>
-                    <el-radio-button label="all">{{ $t('database.allConf') }}</el-radio-button>
+                    <el-radio-button value="base">{{ $t('database.baseConf') }}</el-radio-button>
+                    <el-radio-button value="all">{{ $t('database.allConf') }}</el-radio-button>
                 </el-radio-group>
-                <el-row style="margin-top: 20px" v-if="confShowType === 'base'">
-                    <el-col :span="1"><br /></el-col>
+
+                <el-button v-permission v-node-admin @click="onOpenDrawer">{{ $t('ssh.pubkey') }}</el-button>
+                <el-button v-permission v-node-admin @click="onOpenAuthKeys">{{ $t('ssh.authKeys') }}</el-button>
+            </template>
+            <template #main>
+                <el-row class="mt-10" v-if="confShowType === 'base'">
                     <el-col :xs="24" :sm="20" :md="20" :lg="10" :xl="10">
-                        <el-form :model="form" label-position="left" ref="formRef" label-width="120px">
-                            <el-form-item :label="$t('commons.table.port')" prop="port">
-                                <el-input disabled v-model.number="form.port">
+                        <el-form :model="form" label-position="right" ref="formRef" label-width="120px">
+                            <el-form-item :label="$t('ssh.port')" prop="port">
+                                <el-input disabled v-model="form.port">
                                     <template #append>
-                                        <el-button @click="onChangePort" icon="Setting">
+                                        <el-button v-permission v-node-admin @click="onChangePort" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
@@ -71,9 +78,9 @@
                                 <span class="input-help">{{ $t('ssh.portHelper') }}</span>
                             </el-form-item>
                             <el-form-item :label="$t('ssh.listenAddress')" prop="listenAddress">
-                                <el-input disabled v-model="form.listenAddress">
+                                <el-input disabled v-model="form.listenAddressItem">
                                     <template #append>
-                                        <el-button @click="onChangeAddress" icon="Setting">
+                                        <el-button v-permission v-node-admin @click="onChangeAddress" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
@@ -83,7 +90,7 @@
                             <el-form-item :label="$t('ssh.permitRootLogin')" prop="permitRootLoginItem">
                                 <el-input disabled v-model="form.permitRootLoginItem">
                                     <template #append>
-                                        <el-button @click="onChangeRoot" icon="Setting">
+                                        <el-button v-permission v-node-admin @click="onChangeRoot" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
@@ -92,6 +99,8 @@
                             </el-form-item>
                             <el-form-item :label="$t('ssh.passwordAuthentication')" prop="passwordAuthentication">
                                 <el-switch
+                                    v-permission
+                                    v-node-admin
                                     active-value="yes"
                                     inactive-value="no"
                                     @change="onSave(formRef, 'PasswordAuthentication', form.passwordAuthentication)"
@@ -101,18 +110,19 @@
                             </el-form-item>
                             <el-form-item :label="$t('ssh.pubkeyAuthentication')" prop="pubkeyAuthentication">
                                 <el-switch
+                                    v-permission
+                                    v-node-admin
                                     active-value="yes"
                                     inactive-value="no"
                                     @change="onSave(formRef, 'PubkeyAuthentication', form.pubkeyAuthentication)"
                                     v-model="form.pubkeyAuthentication"
                                 ></el-switch>
                                 <span class="input-help">{{ $t('ssh.keyAuthHelper') }}</span>
-                                <el-button link @click="onOpenDrawer" type="primary">
-                                    {{ $t('ssh.pubkey') }}
-                                </el-button>
                             </el-form-item>
                             <el-form-item :label="$t('ssh.useDNS')" prop="useDNS">
                                 <el-switch
+                                    v-permission
+                                    v-node-admin
                                     active-value="yes"
                                     inactive-value="no"
                                     @change="onSave(formRef, 'UseDNS', form.useDNS)"
@@ -125,27 +135,39 @@
                 </el-row>
 
                 <div v-if="confShowType === 'all'">
-                    <codemirror
-                        :autofocus="true"
+                    <el-alert type="info" :closable="false" :title="$t('ssh.confFileOrderHelper')" />
+                    <el-select v-model="allConfMode" class="mt-2 mini-form-item" @change="changeAllConfMode">
+                        <el-option
+                            v-for="item in sshConfOptions"
+                            :key="item.value"
+                            :value="item.value"
+                            :label="item.label"
+                        ></el-option>
+                    </el-select>
+                    <CodemirrorPro
+                        :heightDiff="459"
+                        :minHeight="350"
+                        class="mt-5"
+                        v-model="allConfContent"
+                        mode="nginx"
                         placeholder="# The SSH configuration file does not exist or is empty (/etc/ssh/sshd_config)"
-                        :indent-with-tab="true"
-                        :tabSize="4"
-                        style="margin-top: 10px; height: calc(100vh - 330px)"
-                        :lineWrapping="true"
-                        :matchBrackets="true"
-                        theme="cobalt"
-                        :styleActiveLine="true"
-                        :extensions="extensions"
-                        v-model="sshConf"
-                    />
-                    <el-button :disabled="loading" type="primary" @click="onSaveFile" style="margin-top: 5px">
+                    ></CodemirrorPro>
+                    <el-button
+                        v-permission
+                        v-node-admin
+                        :disabled="loading"
+                        type="primary"
+                        @click="onSaveFile"
+                        class="mt-2.5"
+                    >
                         {{ $t('commons.button.save') }}
                     </el-button>
                 </div>
             </template>
         </LayoutContent>
 
-        <PubKey ref="pubKeyRef" @search="search" />
+        <AuthKeys ref="authKeyRef" />
+        <Cert ref="pubKeyRef" @search="search" />
         <Port ref="portRef" @search="search" />
         <Address ref="addressRef" @search="search" />
         <Root ref="rootsRef" @search="search" />
@@ -153,37 +175,45 @@
 </template>
 
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
-import { Codemirror } from 'vue-codemirror';
+import { computed, onMounted, reactive, ref } from 'vue';
 import FireRouter from '@/views/host/ssh/index.vue';
-import { javascript } from '@codemirror/lang-javascript';
-import { oneDark } from '@codemirror/theme-one-dark';
-import PubKey from '@/views/host/ssh/ssh/pubkey/index.vue';
+import AuthKeys from '@/views/host/ssh/ssh/auth-keys/index.vue';
+import Cert from '@/views/host/ssh/ssh/certification/index.vue';
 import Root from '@/views/host/ssh/ssh/root/index.vue';
 import Port from '@/views/host/ssh/ssh/port/index.vue';
 import Address from '@/views/host/ssh/ssh/address/index.vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
-import { getSSHConf, getSSHInfo, operateSSH, updateSSH, updateSSHByfile } from '@/api/modules/host';
+import { loadSSHFile, getSSHInfo, operateSSH, updateSSH, updateSSHByFile } from '@/api/modules/host';
 import { ElMessageBox, FormInstance } from 'element-plus';
+import CodemirrorPro from '@/components/codemirror-pro/index.vue';
 
 const loading = ref(false);
 const formRef = ref();
-const extensions = [javascript(), oneDark];
 const confShowType = ref('base');
 const pubKeyRef = ref();
 const portRef = ref();
 const addressRef = ref();
 const rootsRef = ref();
+const authKeyRef = ref();
 
 const autoStart = ref('enable');
+const allConfMode = ref('');
 
-const sshConf = ref();
+const sshConfPath = ref('');
+const sshConfOptions = ref<Array<{ value: string; label: string }>>([]);
+const allConfContent = computed({
+    get: () => sshConfPath.value,
+    set: (value: string) => {
+        sshConfPath.value = value;
+    },
+});
 const form = reactive({
-    status: 'enable',
+    isActive: false,
     message: '',
-    port: 22,
+    port: '22',
     listenAddress: '',
+    listenAddressItem: '',
     passwordAuthentication: 'yes',
     pubkeyAuthentication: 'yes',
     encryptionMode: '',
@@ -191,6 +221,7 @@ const form = reactive({
     permitRootLogin: 'yes',
     permitRootLoginItem: 'yes',
     useDNS: 'no',
+    currentUser: 'root',
 });
 
 const onSaveFile = async () => {
@@ -200,7 +231,11 @@ const onSaveFile = async () => {
         type: 'info',
     }).then(async () => {
         loading.value = true;
-        await updateSSHByfile(sshConf.value)
+        if (!allConfMode.value) {
+            loading.value = false;
+            return;
+        }
+        await updateSSHByFile('sshdConfPath', sshConfPath.value, allConfMode.value)
             .then(() => {
                 loading.value = false;
                 MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
@@ -212,7 +247,10 @@ const onSaveFile = async () => {
 };
 
 const onOpenDrawer = () => {
-    pubKeyRef.value.acceptParams();
+    pubKeyRef.value.acceptParams(form.currentUser);
+};
+const onOpenAuthKeys = () => {
+    authKeyRef.value.acceptParams();
 };
 
 const onChangePort = () => {
@@ -222,7 +260,7 @@ const onChangeRoot = () => {
     rootsRef.value.acceptParams({ permitRootLogin: form.permitRootLogin });
 };
 const onChangeAddress = () => {
-    addressRef.value.acceptParams({ address: form.listenAddress });
+    addressRef.value.acceptParams({ address: form.listenAddress, port: loadPrimarySSHPort(form.port) });
 };
 
 const onOperate = async (operation: string) => {
@@ -246,7 +284,7 @@ const onOperate = async (operation: string) => {
                 });
         })
         .catch(() => {
-            autoStart.value = operation === 'enable' ? 'disable' : 'enable';
+            search();
         });
 };
 
@@ -270,7 +308,6 @@ const onSave = async (formEl: FormInstance | undefined, key: string, value: stri
         .then(async () => {
             let params = {
                 key: key,
-                oldValue: '',
                 newValue: value,
             };
             loading.value = true;
@@ -307,8 +344,27 @@ const changeI18n = (value: string) => {
 };
 
 const loadSSHConf = async () => {
-    const res = await getSSHConf();
-    sshConf.value = res.data || '';
+    const optionsRes = await loadSSHFile('sshdConfOptions');
+    let options: Array<{ path: string; priority: number }> = [];
+    try {
+        options = JSON.parse(optionsRes.data || '[]');
+    } catch {
+        options = [];
+    }
+    const fileOptions = options.map((item) => ({
+        value: item.path,
+        label: i18n.global.t('ssh.confFileOrderLabel', [item.path, item.priority]),
+    }));
+    sshConfOptions.value = fileOptions;
+    if (!fileOptions.find((item) => item.value === allConfMode.value)) {
+        allConfMode.value = fileOptions.length > 0 ? fileOptions[0].value : '';
+    }
+    if (allConfMode.value) {
+        const fileRes = await loadSSHFile(`sshdConfPath:${allConfMode.value}`);
+        sshConfPath.value = fileRes.data || '';
+    } else {
+        sshConfPath.value = '';
+    }
 };
 
 const changeMode = async () => {
@@ -321,15 +377,29 @@ const changeMode = async () => {
 
 const search = async () => {
     const res = await getSSHInfo();
-    form.status = res.data.status;
-    form.port = Number(res.data.port);
+    form.isActive = res.data.isActive;
+    form.port = res.data.port || '22';
     autoStart.value = res.data.autoStart ? 'enable' : 'disable';
     form.listenAddress = res.data.listenAddress;
+    form.listenAddressItem =
+        form.listenAddress === '' || form.listenAddress === '0.0.0.0,::'
+            ? i18n.global.t('ssh.allV4V6', [form.port])
+            : form.listenAddress;
     form.passwordAuthentication = res.data.passwordAuthentication;
     form.pubkeyAuthentication = res.data.pubkeyAuthentication;
     form.permitRootLogin = res.data.permitRootLogin;
     form.permitRootLoginItem = loadPermitLabel(res.data.permitRootLogin);
     form.useDNS = res.data.useDNS;
+    form.currentUser = res.data.currentUser;
+};
+
+const changeAllConfMode = async () => {
+    if (allConfMode.value) {
+        const res = await loadSSHFile(`sshdConfPath:${allConfMode.value}`);
+        sshConfPath.value = res.data || '';
+    } else {
+        sshConfPath.value = '';
+    }
 };
 
 const loadPermitLabel = (value: string) => {
@@ -343,6 +413,12 @@ const loadPermitLabel = (value: string) => {
         case 'forced-commands-only':
             return i18n.global.t('ssh.rootHelper4');
     }
+};
+
+const loadPrimarySSHPort = (port: string) => {
+    const firstPort = port.split(',')[0] || '22';
+    const portNumber = Number(firstPort);
+    return Number.isNaN(portNumber) ? 22 : portNumber;
 };
 
 onMounted(() => {

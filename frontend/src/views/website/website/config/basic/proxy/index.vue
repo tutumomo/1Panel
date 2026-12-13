@@ -1,24 +1,48 @@
 <template>
     <ComplexTable :data="data" @search="search" v-loading="loading">
         <template #toolbar>
-            <el-button type="primary" plain @click="openCreate">{{ $t('website.createProxy') }}</el-button>
+            <el-button v-permission type="primary" plain @click="openCreate">
+                {{ $t('commons.button.create') }}
+            </el-button>
+            <el-button v-permission @click="openCache">{{ $t('website.proxyCache') }}</el-button>
+            <el-button v-permission type="primary" @click="clear" link>
+                {{ $t('nginx.clearProxyCache') }}
+            </el-button>
         </template>
         <el-table-column :label="$t('commons.table.name')" prop="name"></el-table-column>
         <el-table-column :label="$t('website.proxyPath')" prop="match"></el-table-column>
         <el-table-column :label="$t('website.proxyPass')" prop="proxyPass"></el-table-column>
         <el-table-column :label="$t('website.cache')" prop="cache">
             <template #default="{ row }">
-                <el-switch v-model="row.cache" @change="changeCache(row)" :disabled="!row.enable"></el-switch>
+                <el-tag class="mr-2" :type="row.cacheTime > 0 ? 'success' : 'info'" v-if="row.cacheTime != 0">
+                    {{ $t('website.browserCache') + ':' }}
+                    {{ row.cacheTime > 0 ? row.cacheTime + row.cacheUnit : $t('setting.sslDisable') }}
+                </el-tag>
+                <el-tag :type="row.serverCacheTime > 0 ? 'success' : 'info'">
+                    {{ $t('website.serverCache') + ':' }}
+                    {{ row.serverCacheTime > 0 ? row.serverCacheTime + row.serverCacheUnit : $t('setting.sslDisable') }}
+                </el-tag>
             </template>
         </el-table-column>
-        <el-table-column :label="$t('commons.table.status')" prop="enable">
+        <el-table-column :label="$t('commons.table.status')" prop="enable" width="100">
             <template #default="{ row }">
-                <el-button v-if="row.enable" link type="success" :icon="VideoPlay" @click="opProxy(row)">
-                    {{ $t('commons.status.running') }}
-                </el-button>
-                <el-button v-else link type="danger" :icon="VideoPause" @click="opProxy(row)">
-                    {{ $t('commons.status.stopped') }}
-                </el-button>
+                <Status
+                    v-permission
+                    :status="row.enable ? 'enable' : 'disable'"
+                    @click="opProxy(row)"
+                    :operate="true"
+                />
+            </template>
+        </el-table-column>
+        <el-table-column :label="$t('aiTools.model.serviceStatus')" min-width="120">
+            <template #default="{ row }">
+                <span class="proxy-service-status">
+                    <span
+                        class="proxy-service-dot"
+                        :style="{ backgroundColor: 'var(--el-color-' + proxyServiceStatus(row).type + ')' }"
+                    />
+                    {{ $t(proxyServiceStatus(row).label) }}
+                </span>
             </template>
         </el-table-column>
         <fu-table-operations
@@ -26,7 +50,7 @@
             width="260px"
             :buttons="buttons"
             :label="$t('commons.table.operate')"
-            :fixed="mobile ? false : 'right'"
+            :fixed="isMobile ? false : 'right'"
             fix
         />
     </ComplexTable>
@@ -34,22 +58,23 @@
     <Create ref="createRef" @close="search()" />
     <File ref="fileRef" @close="search()" />
     <OpDialog ref="opRef" @search="search()" />
+    <Cache ref="cacheRef" @close="search()" />
 </template>
 
-<script lang="ts" setup name="proxy">
+<script lang="ts" setup>
 import { Website } from '@/api/interface/website';
-import OpDialog from '@/components/del-dialog/index.vue';
-import { OperateProxyConfig, GetProxyConfig } from '@/api/modules/website';
+import { getProxyConfig, deleteProxyConfig, updateProxyConfigStatus, clearProxyCache } from '@/api/modules/website';
 import { computed, onMounted, ref } from 'vue';
-import Create from './create/index.vue';
-import File from './file/index.vue';
-import { VideoPlay, VideoPause } from '@element-plus/icons-vue';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { ElMessageBox } from 'element-plus';
-import { GlobalStore } from '@/store';
-const globalStore = GlobalStore();
+import Create from './create/index.vue';
+import File from './file/index.vue';
+import Cache from './cache/index.vue';
+import { useGlobalStore } from '@/composables/useGlobalStore';
 
+const { isMobile } = useGlobalStore();
+defineOptions({ name: 'Proxy' });
 const props = defineProps({
     id: {
         type: Number,
@@ -57,9 +82,6 @@ const props = defineProps({
     },
 });
 
-const mobile = computed(() => {
-    return globalStore.isMobile();
-});
 const id = computed(() => {
     return props.id;
 });
@@ -68,10 +90,21 @@ const data = ref();
 const createRef = ref();
 const fileRef = ref();
 const opRef = ref();
+const cacheRef = ref();
+const hasCache = ref(false);
+
+const serviceStates = {
+    healthy: { type: 'success', label: 'aiTools.model.readinessReady' },
+    unhealthy: { type: 'danger', label: 'aiTools.model.readinessNotReady' },
+    stopped: { type: 'info', label: 'aiTools.model.readinessNotRunning' },
+    unknown: { type: 'info', label: 'commons.status.unknown' },
+};
+const proxyServiceStatus = (row: Website.ProxyConfig) => serviceStates[row.serviceStatus || 'unknown'];
 
 const buttons = [
     {
-        label: i18n.global.t('website.proxyFile'),
+        label: i18n.global.t('website.sourceFile'),
+        permission: true,
         click: function (row: Website.ProxyConfig) {
             openEditFile(row);
         },
@@ -81,15 +114,17 @@ const buttons = [
     },
     {
         label: i18n.global.t('commons.button.edit'),
-        click: function (row: Website.ProxyConfig) {
-            openEdit(row);
-        },
+        permission: true,
         disabled: (row: Website.ProxyConfig) => {
             return !row.enable;
+        },
+        click: function (row: Website.ProxyConfig) {
+            openEdit(row);
         },
     },
     {
         label: i18n.global.t('commons.button.delete'),
+        permission: true,
         click: function (row: Website.ProxyConfig) {
             deleteProxy(row);
         },
@@ -101,18 +136,31 @@ const initData = (id: number): Website.ProxyConfig => ({
     operate: 'create',
     enable: true,
     cache: false,
-    cacheTime: 1,
-    cacheUnit: 'm',
+    cacheTime: 0,
+    cacheUnit: '',
     name: '',
-    modifier: '^~',
+    modifier: '',
     match: '/',
     proxyPass: 'http://',
     proxyHost: '$host',
     replaces: {},
+    proxySSLName: '',
+    serverCacheTime: 10,
+    serverCacheUnit: 'm',
+    cors: false,
+    allowOrigins: '',
+    allowMethods: '',
+    allowHeaders: '',
+    allowCredentials: false,
+    preflight: false,
 });
 
 const openCreate = () => {
     createRef.value.acceptParams(initData(id.value));
+};
+
+const openCache = () => {
+    cacheRef.value.acceptParams(id.value, hasCache.value);
 };
 
 const openEdit = (proxyConfig: Website.ProxyConfig) => {
@@ -131,29 +179,23 @@ const openEditFile = (proxyConfig: Website.ProxyConfig) => {
 const deleteProxy = async (proxyConfig: Website.ProxyConfig) => {
     proxyConfig.operate = 'delete';
     opRef.value.acceptParams({
-        title: i18n.global.t('commons.msg.deleteTitle'),
+        title: i18n.global.t('commons.button.delete'),
         names: [proxyConfig.name],
         msg: i18n.global.t('commons.msg.operatorHelper', [
             i18n.global.t('website.proxy'),
-            i18n.global.t('commons.msg.delete'),
+            i18n.global.t('commons.button.delete'),
         ]),
-        api: OperateProxyConfig,
-        params: proxyConfig,
+        api: deleteProxyConfig,
+        params: {
+            id: proxyConfig.id,
+            name: proxyConfig.name,
+        },
     });
 };
 
-const changeCache = (proxyConfig: Website.ProxyConfig) => {
-    proxyConfig.operate = 'edit';
-    if (proxyConfig.cache) {
-        proxyConfig.cacheTime = 1;
-        proxyConfig.cacheUnit = 'm';
-    }
-    submit(proxyConfig);
-};
-
-const submit = async (proxyConfig: Website.ProxyConfig) => {
+const submit = async (proxyConfig: Website.ProxyStatusUpdate) => {
     loading.value = true;
-    OperateProxyConfig(proxyConfig)
+    updateProxyConfigStatus(proxyConfig)
         .then(() => {
             MsgSuccess(i18n.global.t('commons.msg.updateSuccess'));
             search();
@@ -164,14 +206,14 @@ const submit = async (proxyConfig: Website.ProxyConfig) => {
 };
 
 const opProxy = (proxyConfig: Website.ProxyConfig) => {
-    let proxy = JSON.parse(JSON.stringify(proxyConfig));
-    proxy.enable = !proxyConfig.enable;
+    const enable = !proxyConfig.enable;
+    let status = '';
     let message = '';
-    if (proxy.enable) {
-        proxy.operate = 'enable';
+    if (enable) {
+        status = 'enable';
         message = i18n.global.t('website.startProxy');
     } else {
-        proxy.operate = 'disable';
+        status = 'disable';
         message = i18n.global.t('website.stopProxy');
     }
     ElMessageBox.confirm(message, i18n.global.t('cronjob.changeStatus'), {
@@ -179,7 +221,11 @@ const opProxy = (proxyConfig: Website.ProxyConfig) => {
         cancelButtonText: i18n.global.t('commons.button.cancel'),
     })
         .then(async () => {
-            await submit(proxy);
+            await submit({
+                id: proxyConfig.id,
+                name: proxyConfig.name,
+                status,
+            });
             search();
         })
         .catch(() => {});
@@ -188,15 +234,40 @@ const opProxy = (proxyConfig: Website.ProxyConfig) => {
 const search = async () => {
     try {
         loading.value = true;
-        const res = await GetProxyConfig({ id: id.value });
+        const res = await getProxyConfig({ id: id.value });
         data.value = res.data || [];
+        hasCache.value = data.value.some((item: Website.ProxyConfig) => item.cache);
     } catch (error) {
     } finally {
         loading.value = false;
     }
 };
 
+const clear = () => {
+    ElMessageBox.confirm(i18n.global.t('nginx.clearProxyCacheWarn'), i18n.global.t('nginx.clearProxyCache'), {
+        confirmButtonText: i18n.global.t('commons.button.confirm'),
+        cancelButtonText: i18n.global.t('commons.button.cancel'),
+    }).then(async () => {
+        await clearProxyCache({ websiteID: id.value });
+        MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+    });
+};
+
 onMounted(() => {
     search();
 });
 </script>
+
+<style scoped>
+.proxy-service-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.proxy-service-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+</style>

@@ -1,18 +1,14 @@
 <template>
-    <el-drawer
+    <DrawerPro
         v-model="monitorVisible"
-        :destroy-on-close="true"
+        :header="$t('menu.monitor')"
         @close="handleClose"
-        :close-on-click-modal="false"
-        size="50%"
+        :resource="title"
+        size="large"
     >
-        <template #header>
-            <DrawerHeader :header="$t('container.monitor')" :resource="title" :back="handleClose" />
-        </template>
         <el-form label-position="top" @submit.prevent>
             <el-form-item :label="$t('container.refreshTime')">
                 <el-select v-model="timeInterval" @change="changeTimer">
-                    <el-option label="1s" :value="1" />
                     <el-option label="3s" :value="3" />
                     <el-option label="5s" :value="5" />
                     <el-option label="10s" :value="10" />
@@ -26,47 +22,50 @@
                 height="200px"
                 id="cpuChart"
                 type="line"
+                renderer="svg"
                 :option="chartsOption['cpuChart']"
                 v-if="chartsOption['cpuChart']"
             />
         </el-card>
-        <el-card style="margin-top: 10px">
+        <el-card class="mt-2.5">
             <v-charts
                 height="200px"
                 id="memoryChart"
                 type="line"
+                renderer="svg"
                 :option="chartsOption['memoryChart']"
                 v-if="chartsOption['memoryChart']"
             />
         </el-card>
-        <el-card style="margin-top: 10px">
+        <el-card class="mt-2.5">
             <v-charts
                 height="200px"
                 id="ioChart"
                 type="line"
+                renderer="svg"
                 :option="chartsOption['ioChart']"
                 v-if="chartsOption['ioChart']"
             />
         </el-card>
-        <el-card style="margin-top: 10px">
+        <el-card class="mt-2.5">
             <v-charts
                 height="200px"
                 id="networkChart"
                 type="line"
+                renderer="svg"
                 :option="chartsOption['networkChart']"
                 v-if="chartsOption['networkChart']"
             />
         </el-card>
-    </el-drawer>
+    </DrawerPro>
 </template>
 
 <script lang="ts" setup>
 import { onBeforeUnmount, ref } from 'vue';
 import { containerStats } from '@/api/modules/container';
-import { dateFormatForSecond } from '@/utils/util';
+import { dateFormatForSecond } from '@/utils/date';
 import VCharts from '@/components/v-charts/index.vue';
 import i18n from '@/lang';
-import DrawerHeader from '@/components/drawer-header/index.vue';
 
 const title = ref();
 const monitorVisible = ref(false);
@@ -161,8 +160,8 @@ const loadData = async () => {
 
     chartsOption.value['cpuChart'] = {
         title: 'CPU',
-        xDatas: timeDatas.value,
-        yDatas: [
+        xData: timeDatas.value,
+        yData: [
             {
                 name: 'CPU',
                 data: cpuDatas.value,
@@ -173,8 +172,8 @@ const loadData = async () => {
 
     chartsOption.value['memoryChart'] = {
         title: i18n.global.t('monitor.memory'),
-        xDatas: timeDatas.value,
-        yDatas: [
+        xData: timeDatas.value,
+        yData: [
             {
                 name: i18n.global.t('monitor.memory'),
                 data: memDatas.value,
@@ -189,8 +188,8 @@ const loadData = async () => {
 
     chartsOption.value['ioChart'] = {
         title: i18n.global.t('monitor.disk') + ' IO',
-        xDatas: timeDatas.value,
-        yDatas: [
+        xData: timeDatas.value,
+        yData: [
             {
                 name: i18n.global.t('monitor.read'),
                 data: ioReadDatas.value,
@@ -205,8 +204,8 @@ const loadData = async () => {
 
     chartsOption.value['networkChart'] = {
         title: i18n.global.t('monitor.network'),
-        xDatas: timeDatas.value,
-        yDatas: [
+        xData: timeDatas.value,
+        yData: [
             {
                 name: i18n.global.t('monitor.up'),
                 data: netTxDatas.value,
@@ -216,7 +215,7 @@ const loadData = async () => {
                 data: netRxDatas.value,
             },
         ],
-        formatStr: 'KB/s',
+        formatStr: 'KB',
     };
 };
 const handleClose = async () => {

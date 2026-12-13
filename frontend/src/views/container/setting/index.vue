@@ -1,107 +1,121 @@
 <template>
     <div v-loading="loading">
-        <div class="app-status" style="margin-top: 20px">
+        <docker-status
+            v-model:isActive="isActive"
+            v-model:isExist="isExist"
+            :is-hide="true"
+            v-model:loading="loading"
+            @search="search"
+        />
+
+        <div v-if="isExist" class="app-status card-interval">
             <el-card>
-                <div>
-                    <el-tag style="float: left" effect="dark" type="success">Docker</el-tag>
-                    <el-tag round class="status-content" v-if="form.status === 'Running'" type="success">
-                        {{ $t('commons.status.running') }}
-                    </el-tag>
-                    <el-tag round class="status-content" v-if="form.status === 'Stopped'" type="info">
-                        {{ $t('commons.status.stopped') }}
-                    </el-tag>
-                    <el-tag class="status-content">{{ $t('app.version') }}: {{ form.version }}</el-tag>
-
-                    <span v-if="form.status === 'Running'" class="buttons">
-                        <el-button type="primary" @click="onOperator('stop')" link>
-                            {{ $t('container.stop') }}
+                <div class="flex w-full flex-col gap-4 md:flex-row">
+                    <div class="flex flex-wrap gap-4 ml-3">
+                        <el-tag class="float-left" effect="dark" type="success">Docker</el-tag>
+                        <Status class="mt-0.5" :status="isActive ? 'enable' : 'disable'" />
+                        <el-tag>{{ $t('app.version') }}: {{ form.version }}</el-tag>
+                    </div>
+                    <div class="mt-0.5">
+                        <el-button v-if="isActive" type="primary" v-permission @click="onOperator('stop')" link>
+                            {{ $t('commons.operate.stop') }}
+                        </el-button>
+                        <el-button v-if="!isActive" type="primary" v-permission @click="onOperator('start')" link>
+                            {{ $t('commons.operate.start') }}
                         </el-button>
                         <el-divider direction="vertical" />
-                        <el-button type="primary" @click="onOperator('restart')" link>
-                            {{ $t('container.restart') }}
+                        <el-button v-permission type="primary" @click="onOperator('restart')" link>
+                            {{ $t('commons.button.restart') }}
                         </el-button>
-                    </span>
-
-                    <span v-if="form.status === 'Stopped'" class="buttons">
-                        <el-button type="primary" @click="onOperator('start')" link>
-                            {{ $t('container.start') }}
-                        </el-button>
-                        <el-divider direction="vertical" />
-                        <el-button type="primary" @click="onOperator('restart')" link>
-                            {{ $t('container.restart') }}
-                        </el-button>
-                    </span>
+                    </div>
                 </div>
             </el-card>
         </div>
 
-        <LayoutContent style="margin-top: 20px" :title="$t('container.setting')" :divider="true">
+        <LayoutContent v-if="isExist" class="card-interval" :title="$t('container.setting', 2)">
             <template #main>
                 <el-radio-group v-model="confShowType" @change="changeMode">
-                    <el-radio-button label="base">{{ $t('database.baseConf') }}</el-radio-button>
-                    <el-radio-button label="all">{{ $t('database.allConf') }}</el-radio-button>
+                    <el-radio-button value="base">{{ $t('database.baseConf') }}</el-radio-button>
+                    <el-radio-button value="all">{{ $t('database.allConf') }}</el-radio-button>
                 </el-radio-group>
-                <el-row style="margin-top: 20px" v-if="confShowType === 'base'">
+                <el-row class="p-mt-20" v-if="confShowType === 'base'">
                     <el-col :span="1"><br /></el-col>
                     <el-col :xs="24" :sm="24" :md="15" :lg="12" :xl="10">
-                        <el-form :model="form" label-position="left" :rules="rules" ref="formRef" label-width="120px">
+                        <el-form
+                            :model="form"
+                            :label-position="isMobile ? 'top' : 'left'"
+                            :rules="rules"
+                            ref="formRef"
+                            label-width="auto"
+                        >
                             <el-form-item :label="$t('container.mirrors')" prop="mirrors">
-                                <div style="width: 100%" v-if="form.mirrors">
+                                <div
+                                    class="flex w-full min-w-0 flex-col items-start gap-2 md:flex-row md:gap-0"
+                                    v-if="form.mirrors"
+                                >
                                     <el-input
                                         type="textarea"
-                                        :autosize="{ minRows: 3, maxRows: 5 }"
+                                        :rows="5"
                                         disabled
                                         v-model="form.mirrors"
-                                        style="width: calc(100% - 80px)"
+                                        class="w-full min-w-0 md:flex-1"
                                     />
-                                    <el-button @click="onChangeMirrors" icon="Setting">
+                                    <el-button
+                                        v-permission
+                                        @click="onChangeMirrors"
+                                        icon="Setting"
+                                        class="custom-input-textarea w-full md:w-auto"
+                                    >
                                         {{ $t('commons.button.set') }}
                                     </el-button>
                                 </div>
                                 <el-input disabled v-if="!form.mirrors" v-model="unset">
                                     <template #append>
-                                        <el-button @click="onChangeMirrors" icon="Setting">
+                                        <el-button v-permission @click="onChangeMirrors" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
                                 </el-input>
                                 <span class="input-help">{{ $t('container.mirrorsHelper') }}</span>
-                                <span class="input-help">
+                                <span class="input-help flex min-w-0 flex-wrap flx-align-center">
                                     {{ $t('container.mirrorsHelper2') }}
-                                    <el-link
-                                        style="font-size: 12px; margin-left: 5px"
-                                        icon="Position"
-                                        @click="toDoc()"
-                                        type="primary"
-                                    >
+                                    <el-link class="p-ml-5 text-xs" icon="Position" @click="toDoc()" type="primary">
                                         {{ $t('firewall.quickJump') }}
                                     </el-link>
                                 </span>
                             </el-form-item>
                             <el-form-item :label="$t('container.registries')" prop="registries">
-                                <div style="width: 100%" v-if="form.registries">
+                                <div
+                                    class="flex w-full min-w-0 flex-col items-start gap-2 md:flex-row md:gap-0"
+                                    v-if="form.registries"
+                                >
                                     <el-input
                                         type="textarea"
-                                        :autosize="{ minRows: 3, maxRows: 5 }"
+                                        :rows="5"
                                         disabled
                                         v-model="form.registries"
-                                        style="width: calc(100% - 80px)"
+                                        class="w-full min-w-0 md:flex-1"
                                     />
-                                    <el-button @click="onChangeRegistries" icon="Setting">
+                                    <el-button
+                                        v-permission
+                                        class="w-full md:w-auto"
+                                        @click="onChangeRegistries"
+                                        icon="Setting"
+                                    >
                                         {{ $t('commons.button.set') }}
                                     </el-button>
                                 </div>
                                 <el-input disabled v-if="!form.registries" v-model="unset">
                                     <template #append>
-                                        <el-button @click="onChangeRegistries" icon="Setting">
+                                        <el-button v-permission @click="onChangeRegistries" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
                                 </el-input>
                             </el-form-item>
 
-                            <el-form-item label="ipv6" prop="ipv6">
-                                <el-switch v-model="form.ipv6" @change="handleIPv6"></el-switch>
+                            <el-form-item label="IPv6" prop="ipv6">
+                                <el-switch v-permission v-model="form.ipv6" @change="handleIPv6"></el-switch>
                                 <span class="input-help"></span>
                                 <div v-if="ipv6OptionShow">
                                     <el-tag>{{ $t('container.subnet') }}: {{ form.fixedCidrV6 }}</el-tag>
@@ -114,13 +128,15 @@
                             </el-form-item>
 
                             <el-form-item :label="$t('container.cutLog')" prop="hasLogOption">
-                                <el-switch v-model="form.logOptionShow" @change="handleLogOption"></el-switch>
+                                <el-switch
+                                    v-permission
+                                    v-model="form.logOptionShow"
+                                    @change="handleLogOption"
+                                ></el-switch>
                                 <span class="input-help"></span>
                                 <div v-if="logOptionShow">
                                     <el-tag>{{ $t('container.maxSize') }}: {{ form.logMaxSize }}</el-tag>
-                                    <el-tag style="margin-left: 5px">
-                                        {{ $t('container.maxFile') }}: {{ form.logMaxFile }}
-                                    </el-tag>
+                                    <el-tag class="p-ml-5">{{ $t('container.maxFile') }}: {{ form.logMaxFile }}</el-tag>
                                     <div>
                                         <el-button @click="handleLogOption" type="primary" link>
                                             {{ $t('commons.button.view') }}
@@ -130,11 +146,24 @@
                             </el-form-item>
 
                             <el-form-item label="iptables" prop="iptables">
-                                <el-switch v-model="form.iptables" @change="handleIptables"></el-switch>
+                                <el-switch v-permission v-model="form.iptables" @change="handleIptables"></el-switch>
                                 <span class="input-help">{{ $t('container.iptablesHelper1') }}</span>
                             </el-form-item>
-                            <el-form-item label="live-restore" prop="liveRestore">
+                            <el-form-item :label="$t('container.nvidiaSupport')" prop="nvidia">
                                 <el-switch
+                                    v-permission
+                                    v-model="form.nvidia"
+                                    :disabled="!form.nvidiaSupported"
+                                    @change="handleNVIDIA"
+                                />
+                                <span class="input-help">{{ $t('container.nvidiaHelper') }}</span>
+                                <span v-if="!form.nvidiaSupported" class="input-help">
+                                    {{ $t('container.nvidiaLocalOnly') }}
+                                </span>
+                            </el-form-item>
+                            <el-form-item label="Live restore" prop="liveRestore">
+                                <el-switch
+                                    v-permission
                                     :disabled="form.isSwarm"
                                     v-model="form.liveRestore"
                                     @change="handleLive"
@@ -144,16 +173,16 @@
                                     {{ $t('container.liveWithSwarmHelper') }}
                                 </span>
                             </el-form-item>
-                            <el-form-item label="cgroup-driver" prop="cgroupDriver">
-                                <el-radio-group v-model="form.cgroupDriver" @change="handleCgroup">
-                                    <el-radio label="cgroupfs">cgroupfs</el-radio>
-                                    <el-radio label="systemd">systemd</el-radio>
+                            <el-form-item label="Cgroup Driver" prop="cgroupDriver">
+                                <el-radio-group v-permission v-model="form.cgroupDriver" @change="handleCgroup">
+                                    <el-radio value="cgroupfs">cgroupfs</el-radio>
+                                    <el-radio value="systemd">systemd</el-radio>
                                 </el-radio-group>
                             </el-form-item>
                             <el-form-item :label="$t('container.sockPath')" prop="dockerSockPath">
                                 <el-input disabled v-model="form.dockerSockPath">
                                     <template #append>
-                                        <el-button @click="onChangeSockPath" icon="Setting">
+                                        <el-button v-permission @click="onChangeSockPath" icon="Setting">
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
@@ -165,66 +194,60 @@
                 </el-row>
 
                 <div v-if="confShowType === 'all'">
-                    <codemirror
-                        :autofocus="true"
-                        placeholder="# The Docker configuration file does not exist or is empty (/etc/docker/daemon.json)"
-                        :indent-with-tab="true"
-                        :tabSize="4"
-                        style="margin-top: 10px; height: calc(100vh - 430px)"
-                        :lineWrapping="true"
-                        :matchBrackets="true"
-                        theme="cobalt"
-                        :styleActiveLine="true"
-                        :extensions="extensions"
+                    <CodemirrorPro
+                        class="mt-5"
+                        :heightDiff="loadHeight()"
+                        :minHeight="350"
                         v-model="dockerConf"
-                    />
-                    <el-button :disabled="loading" type="primary" @click="onSaveFile" style="margin-top: 5px">
+                        mode="json"
+                        placeholder="# The Docker configuration file does not exist or is empty"
+                    ></CodemirrorPro>
+                    <el-button v-permission :disabled="loading" type="primary" @click="onSaveFile" class="mt-2.5">
                         {{ $t('commons.button.save') }}
                     </el-button>
                 </div>
             </template>
         </LayoutContent>
 
-        <el-dialog
-            v-model="iptablesVisible"
-            :title="$t('container.iptablesDisable')"
-            width="30%"
-            :destroy-on-close="true"
-            :close-on-click-modal="false"
-            :close-on-press-escape="false"
-            :show-close="false"
-        >
-            <div style="margin-top: 10px">
-                <span style="color: red">{{ $t('container.iptablesHelper2') }}</span>
-                <div style="margin-top: 10px">
-                    <span style="font-size: 12px">{{ $t('database.restartNowHelper') }}</span>
+        <DialogPro v-model="open" :title="$t('container.iptablesDisable')" size="small">
+            <div class="mt-2.5">
+                <span class="text-rose-500">{{ $t('container.iptablesHelper2') }}</span>
+                <div class="mt-2.5">
+                    <span class="text-xs">{{ $t('container.restartHelper') }}</span>
                 </div>
-                <div style="margin-top: 10px">
-                    <span style="font-size: 12px">{{ $t('commons.msg.operateConfirm') }}</span>
-                    <span style="font-size: 12px; color: red; font-weight: 500">'{{ $t('database.restartNow') }}'</span>
+                <div class="mt-2.5">
+                    <span class="text-xs">{{ $t('commons.msg.operateConfirm') }}</span>
+                    <span class="text-xs text-rose-500 font-medium">'{{ $t('database.restartNow') }}'</span>
                 </div>
-                <el-input style="margin-top: 10px" v-model="submitInput"></el-input>
+                <el-input class="mt-2.5" v-model="submitInput">
+                    <template #append>
+                        <AutoFillButton
+                            v-model="submitInput"
+                            :confirmation-text="$t('database.restartNow')"
+                            :disabled="false"
+                        />
+                    </template>
+                </el-input>
             </div>
             <template #footer>
-                <span class="dialog-footer">
-                    <el-button
-                        @click="
-                            iptablesVisible = false;
-                            search();
-                        "
-                    >
-                        {{ $t('commons.button.cancel') }}
-                    </el-button>
-                    <el-button
-                        :disabled="submitInput !== $t('database.restartNow')"
-                        type="primary"
-                        @click="onSubmitCloseIPtable"
-                    >
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
+                <el-button
+                    @click="
+                        open = false;
+                        search();
+                    "
+                >
+                    {{ $t('commons.button.cancel') }}
+                </el-button>
+                <el-button
+                    v-permission
+                    :disabled="submitInput !== $t('database.restartNow')"
+                    type="primary"
+                    @click="onSubmitCloseIPtable"
+                >
+                    {{ $t('commons.button.confirm') }}
+                </el-button>
             </template>
-        </el-dialog>
+        </DialogPro>
 
         <Mirror ref="mirrorRef" @search="search" />
         <Registry ref="registriesRef" @search="search" />
@@ -234,6 +257,7 @@
         <ConfirmDialog ref="confirmDialogRefIpv6" @confirm="onSaveIPv6" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefIptable" @confirm="onSubmitOpenIPtable" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefLog" @confirm="onSubmitSaveLog" @cancel="search" />
+        <ConfirmDialog ref="confirmDialogRefNVIDIA" @confirm="onSubmitSaveNVIDIA" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefLive" @confirm="onSubmitSaveLive" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefCgroup" @confirm="onSubmitSaveCgroup" @cancel="search" />
 
@@ -242,17 +266,17 @@
 </template>
 
 <script lang="ts" setup>
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
 import { ElMessageBox, FormInstance } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
-import { Codemirror } from 'vue-codemirror';
-import { javascript } from '@codemirror/lang-javascript';
-import { oneDark } from '@codemirror/theme-one-dark';
+import CodemirrorPro from '@/components/codemirror-pro/index.vue';
 import Mirror from '@/views/container/setting/mirror/index.vue';
 import Registry from '@/views/container/setting/registry/index.vue';
 import LogOption from '@/views/container/setting/log/index.vue';
 import Ipv6Option from '@/views/container/setting/ipv6/index.vue';
 import SockPath from '@/views/container/setting/sock-path/index.vue';
 import ConfirmDialog from '@/components/confirm-dialog/index.vue';
+import DockerStatus from '@/views/container/docker-status/index.vue';
 import i18n from '@/lang';
 import {
     dockerOperate,
@@ -261,16 +285,21 @@ import {
     updateDaemonJson,
     updateDaemonJsonByfile,
 } from '@/api/modules/container';
-import { getSettingInfo } from '@/api/modules/setting';
+import { getAgentSettingInfo } from '@/api/modules/setting';
 import { MsgSuccess } from '@/utils/message';
 import { checkNumberRange } from '@/global/form-rules';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+
+const { docsUrl, isMobile, openMenuTabs } = useGlobalStore();
 
 const unset = ref(i18n.global.t('setting.unSetting'));
 const submitInput = ref();
 
+const isActive = ref(false);
+const isExist = ref(false);
+
 const loading = ref(false);
 const showDaemonJsonAlert = ref(false);
-const extensions = [javascript(), oneDark];
 const confShowType = ref('base');
 
 const logOptionRef = ref();
@@ -279,6 +308,7 @@ const confirmDialogRefLog = ref();
 const mirrorRef = ref();
 const registriesRef = ref();
 const confirmDialogRefLive = ref();
+const confirmDialogRefNVIDIA = ref();
 const confirmDialogRefCgroup = ref();
 const confirmDialogRefIptable = ref();
 const confirmDialogRefIpv6 = ref();
@@ -288,11 +318,13 @@ const sockPathRef = ref();
 
 const form = reactive({
     isSwarm: false,
-    status: '',
+    isActive: false,
     version: '',
     mirrors: '',
     registries: '',
     liveRestore: false,
+    nvidia: false,
+    nvidiaSupported: false,
     iptables: true,
     cgroupDriver: '',
 
@@ -315,15 +347,19 @@ const formRef = ref<FormInstance>();
 const dockerConf = ref();
 const confirmDialogRefFile = ref();
 
-const iptablesVisible = ref();
+const open = ref();
 
 const onSaveFile = async () => {
     let params = {
         header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
+        operationInfo: i18n.global.t('container.restartHelper'),
         submitInputInfo: i18n.global.t('database.restartNow'),
     };
     confirmDialogRefFile.value!.acceptParams(params);
+};
+
+const loadHeight = () => {
+    return openMenuTabs.value ? 450 : 430;
 };
 
 const onChangeMirrors = () => {
@@ -348,7 +384,7 @@ const handleIPv6 = async () => {
     }
     let params = {
         header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
+        operationInfo: i18n.global.t('container.restartHelper'),
         submitInputInfo: i18n.global.t('database.restartNow'),
     };
     confirmDialogRefIpv6.value!.acceptParams(params);
@@ -364,7 +400,7 @@ const handleLogOption = async () => {
     }
     let params = {
         header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
+        operationInfo: i18n.global.t('container.restartHelper'),
         submitInputInfo: i18n.global.t('database.restartNow'),
     };
     confirmDialogRefLog.value!.acceptParams(params);
@@ -377,27 +413,40 @@ const handleIptables = () => {
     if (form.iptables) {
         let params = {
             header: i18n.global.t('database.confChange'),
-            operationInfo: i18n.global.t('database.restartNowHelper'),
+            operationInfo: i18n.global.t('container.restartHelper'),
             submitInputInfo: i18n.global.t('database.restartNow'),
         };
         confirmDialogRefIptable.value!.acceptParams(params);
         return;
     } else {
-        iptablesVisible.value = true;
+        open.value = true;
     }
 };
 const onSubmitCloseIPtable = () => {
     save('IPtables', 'disable');
-    iptablesVisible.value = false;
+    open.value = false;
 };
 const onSubmitOpenIPtable = () => {
     save('IPtables', 'enable');
 };
 
+const handleNVIDIA = () => {
+    confirmDialogRefNVIDIA.value.acceptParams({
+        header: i18n.global.t('database.confChange'),
+        operationInfo: form.nvidia
+            ? i18n.global.t('container.restartHelper')
+            : `${i18n.global.t('container.nvidiaChangeHelper')} ${i18n.global.t('container.restartHelper')}`,
+        submitInputInfo: i18n.global.t('database.restartNow'),
+    });
+};
+const onSubmitSaveNVIDIA = () => {
+    save('NVIDIA', form.nvidia ? 'enable' : 'disable');
+};
+
 const handleLive = async () => {
     let params = {
         header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
+        operationInfo: i18n.global.t('container.restartHelper'),
         submitInputInfo: i18n.global.t('database.restartNow'),
     };
     confirmDialogRefLive.value!.acceptParams(params);
@@ -408,13 +457,13 @@ const onSubmitSaveLive = () => {
 const handleCgroup = async () => {
     let params = {
         header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
+        operationInfo: i18n.global.t('container.restartHelper'),
         submitInputInfo: i18n.global.t('database.restartNow'),
     };
     confirmDialogRefCgroup.value!.acceptParams(params);
 };
 const onSubmitSaveCgroup = () => {
-    save('Dirver', form.cgroupDriver);
+    save('Driver', form.cgroupDriver);
 };
 
 const save = async (key: string, value: string) => {
@@ -432,7 +481,7 @@ const save = async (key: string, value: string) => {
 };
 
 const toDoc = () => {
-    window.open('https://1panel.cn/docs/user_manual/containers/setting/', '_blank', 'noopener,noreferrer');
+    window.open(docsUrl.value + '/user_manual/containers/setting/', '_blank', 'noopener,noreferrer');
 };
 
 const onOperator = async (operation: string) => {
@@ -449,8 +498,7 @@ const onOperator = async (operation: string) => {
         await dockerOperate(operation)
             .then(() => {
                 loading.value = false;
-                search();
-                changeMode();
+                window.location.reload();
                 MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
             })
             .catch(() => {
@@ -494,10 +542,11 @@ const changeMode = async () => {
 const search = async () => {
     const res = await loadDaemonJson();
     form.isSwarm = res.data.isSwarm;
-    form.status = res.data.status;
     form.version = res.data.version;
     form.cgroupDriver = res.data.cgroupDriver || 'cgroupfs';
     form.liveRestore = res.data.liveRestore;
+    form.nvidia = res.data.nvidia;
+    form.nvidiaSupported = res.data.nvidiaSupported;
     form.iptables = res.data.iptables;
     form.mirrors = res.data.registryMirrors ? res.data.registryMirrors.join('\n') : '';
     form.registries = res.data.insecureRegistries ? res.data.insecureRegistries.join('\n') : '';
@@ -516,8 +565,8 @@ const search = async () => {
     form.ip6Tables = res.data.ip6Tables;
     form.experimental = res.data.experimental;
 
-    const settingRes = await getSettingInfo();
-    form.dockerSockPath = settingRes.data.dockerSockPath || 'unix:///var/run/docker-x.sock';
+    const settingRes = await getAgentSettingInfo();
+    form.dockerSockPath = settingRes.data.dockerSockPath || 'unix:///var/run/docker.sock';
 };
 
 onMounted(() => {

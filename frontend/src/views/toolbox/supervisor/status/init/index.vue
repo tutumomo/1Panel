@@ -1,49 +1,44 @@
 <template>
-    <el-drawer :close-on-click-modal="false" v-model="open" size="30%">
-        <template #header>
-            <DrawerHeader :header="$t('commons.button.init')" :back="handleClose" />
-        </template>
-        <el-row v-loading="loading">
-            <el-col :span="22" :offset="1">
-                <el-form ref="initForm" label-position="top" :model="initModel" label-width="100px" :rules="rules">
-                    <el-form-item :label="$t('tool.supervisor.primaryConfig')" prop="primaryConfig">
-                        <el-input v-model.trim="initModel.primaryConfig"></el-input>
-                    </el-form-item>
-                    <el-form-item :label="$t('tool.supervisor.serviceName')" prop="serviceName">
-                        <el-input v-model.trim="initModel.serviceName"></el-input>
-                        <span class="input-help">{{ $t('tool.supervisor.serviceNameHelper') }}</span>
-                    </el-form-item>
-                    <el-alert
-                        :title="$t('tool.supervisor.initWarn')"
-                        class="common-prompt"
-                        :closable="false"
-                        type="error"
-                    />
-                    <el-alert
-                        :title="$t('tool.supervisor.restartHelper')"
-                        class="common-prompt"
-                        :closable="false"
-                        type="error"
-                    />
-                </el-form>
-            </el-col>
-        </el-row>
+    <DrawerPro v-model="open" :header="$t('commons.button.init')" @close="handleClose" size="small">
+        <el-form
+            ref="initForm"
+            label-position="top"
+            :model="initModel"
+            label-width="100px"
+            :rules="rules"
+            v-loading="loading"
+        >
+            <el-form-item :label="$t('tool.supervisor.primaryConfig')" prop="primaryConfig">
+                <el-input v-model.trim="initModel.primaryConfig"></el-input>
+            </el-form-item>
+            <el-form-item :label="$t('tool.supervisor.serviceName')" prop="serviceName">
+                <el-input v-model.trim="initModel.serviceName"></el-input>
+                <span class="input-help">{{ $t('tool.supervisor.serviceNameHelper') }}</span>
+            </el-form-item>
+            <el-alert :title="$t('tool.supervisor.initWarn')" class="common-prompt" :closable="false" type="error" />
+            <el-alert
+                :title="$t('tool.supervisor.restartHelper')"
+                class="common-prompt"
+                :closable="false"
+                type="error"
+            />
+        </el-form>
         <template #footer>
             <span class="dialog-footer">
                 <el-button @click="handleClose()" :disabled="loading">
                     {{ $t('commons.button.cancel') }}
                 </el-button>
-                <el-button type="primary" @click="openSubmit(initForm)" :disabled="loading">
+                <el-button v-permission v-node-admin type="primary" @click="openSubmit(initForm)" :disabled="loading">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
         <ConfirmDialog ref="confirmDialogRef" @confirm="submit(initForm)"></ConfirmDialog>
-    </el-drawer>
+    </DrawerPro>
 </template>
 
 <script lang="ts" setup>
-import { InitSupervisor } from '@/api/modules/host-tool';
+import { initSupervisor } from '@/api/modules/host-tool';
 import { Rules } from '@/global/form-rules';
 import i18n from '@/lang';
 import { FormInstance } from 'element-plus';
@@ -95,7 +90,7 @@ const submit = async (formEl: FormInstance | undefined) => {
             return;
         }
         loading.value = true;
-        InitSupervisor({
+        initSupervisor({
             type: 'supervisord',
             configPath: initModel.value.primaryConfig,
             serviceName: initModel.value.serviceName,

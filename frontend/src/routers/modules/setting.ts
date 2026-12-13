@@ -1,10 +1,26 @@
 import { Layout } from '@/routers/constant';
+import { GlobalStore } from '@/store';
+
+const redirectToAvailableSetting = () => {
+    const globalStore = GlobalStore();
+    if (globalStore.isAdmin) {
+        return '/settings/panel';
+    }
+    if (globalStore.hasPermission('alert_view')) {
+        return '/settings/alert';
+    }
+    if (globalStore.hasPermission('backup_view')) {
+        return '/settings/backupaccount';
+    }
+    return '/settings/apikeys';
+};
 
 const settingRouter = {
-    sort: 9,
+    sort: 12,
     path: '/settings',
+    name: 'Setting-Menu',
     component: Layout,
-    redirect: '/settings/panel',
+    redirect: redirectToAvailableSetting,
     meta: {
         title: 'menu.settings',
         icon: 'p-config',
@@ -13,18 +29,42 @@ const settingRouter = {
         {
             path: '/settings',
             name: 'Setting',
-            redirect: '/settings/panel',
+            redirect: redirectToAvailableSetting,
             component: () => import('@/views/setting/index.vue'),
-            meta: {},
             children: [
+                {
+                    path: 'apikeys',
+                    name: 'APIKeys',
+                    component: () => import('@/views/setting/api-keys/index.vue'),
+                    hidden: true,
+                    meta: {
+                        parent: 'menu.settings',
+                        title: 'apiKeyManagement.title',
+                        activeMenu: '/settings',
+                    },
+                },
                 {
                     path: 'panel',
                     name: 'Panel',
                     component: () => import('@/views/setting/panel/index.vue'),
                     hidden: true,
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Setting',
+                        parent: 'menu.settings',
+                        title: 'setting.panel',
+                        activeMenu: '/settings',
+                        adminOnly: true,
+                    },
+                },
+                {
+                    path: 'alert',
+                    name: 'Alert',
+                    component: () => import('@/views/setting/alert/index.vue'),
+                    hidden: true,
+                    meta: {
+                        parent: 'menu.settings',
+                        title: 'xpack.alert.alertNotice',
+                        activeMenu: '/settings',
+                        permission: 'alert_view',
                     },
                 },
                 {
@@ -33,8 +73,22 @@ const settingRouter = {
                     component: () => import('@/views/setting/backup-account/index.vue'),
                     hidden: true,
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Setting',
+                        parent: 'menu.settings',
+                        title: 'setting.backupAccount',
+                        activeMenu: '/settings',
+                        permission: 'backup_view',
+                    },
+                },
+                {
+                    path: 'license',
+                    name: 'License',
+                    component: () => import('@/views/setting/license/index.vue'),
+                    hidden: true,
+                    meta: {
+                        parent: 'menu.settings',
+                        title: 'setting.license',
+                        activeMenu: '/settings',
+                        adminOnly: true,
                     },
                 },
                 {
@@ -43,8 +97,10 @@ const settingRouter = {
                     component: () => import('@/views/setting/about/index.vue'),
                     hidden: true,
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Setting',
+                        parent: 'menu.settings',
+                        title: 'setting.about',
+                        activeMenu: '/settings',
+                        adminOnly: true,
                     },
                 },
                 {
@@ -53,8 +109,10 @@ const settingRouter = {
                     component: () => import('@/views/setting/safe/index.vue'),
                     hidden: true,
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Setting',
+                        parent: 'menu.settings',
+                        title: 'setting.safe',
+                        activeMenu: '/settings',
+                        adminOnly: true,
                     },
                 },
                 {
@@ -63,8 +121,10 @@ const settingRouter = {
                     hidden: true,
                     component: () => import('@/views/setting/snapshot/index.vue'),
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Setting',
+                        parent: 'menu.settings',
+                        title: 'setting.snapshot',
+                        activeMenu: '/settings',
+                        adminOnly: true,
                     },
                 },
                 {
@@ -73,8 +133,8 @@ const settingRouter = {
                     hidden: true,
                     component: () => import('@/views/setting/expired.vue'),
                     meta: {
-                        requiresAuth: true,
-                        activeMenu: 'Expired',
+                        activeMenu: '/settings',
+                        ignoreTab: true,
                     },
                 },
             ],

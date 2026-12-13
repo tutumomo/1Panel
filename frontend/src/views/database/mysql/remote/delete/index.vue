@@ -1,43 +1,32 @@
 <template>
-    <el-dialog
-        v-model="dialogVisible"
-        :title="$t('commons.button.delete') + ' - ' + deleteReq.database"
-        width="30%"
-        :close-on-click-modal="false"
-    >
+    <DialogPro v-model="open" :title="$t('database.unBindRemoteDB') + ' - ' + deleteMysqlReq.database" size="small">
         <el-form ref="deleteForm" v-loading="loading" @submit.prevent>
             <el-form-item>
-                <el-checkbox v-model="deleteReq.forceDelete" :label="$t('app.forceDelete')" />
+                <el-checkbox v-model="deleteMysqlReq.forceDelete" :label="$t('database.unBindForce')" />
                 <span class="input-help">
-                    {{ $t('app.forceDeleteHelper') }}
+                    {{ $t('database.unBindForceHelper') }}
                 </span>
             </el-form-item>
             <el-form-item>
-                <el-checkbox v-model="deleteReq.deleteBackup" :label="$t('app.deleteBackup')" />
+                <el-checkbox v-model="deleteMysqlReq.deleteBackup" :label="$t('app.deleteBackup')" />
                 <span class="input-help">
                     {{ $t('database.deleteBackupHelper') }}
                 </span>
             </el-form-item>
-            <el-form-item>
-                <div>
-                    <span style="font-size: 12px">{{ $t('database.delete') }}</span>
-                    <span style="font-size: 12px; color: red; font-weight: 500">{{ deleteReq.database }}</span>
-                    <span style="font-size: 12px">{{ $t('database.deleteHelper') }}</span>
-                </div>
-                <el-input v-model="deleteInfo" :placeholder="deleteReq.database"></el-input>
-            </el-form-item>
+
+            <span style="font-size: 12px">{{ $t('database.unBindRemoteHelper') }}</span>
         </el-form>
         <template #footer>
             <span class="dialog-footer">
-                <el-button @click="dialogVisible = false" :disabled="loading">
+                <el-button @click="open = false" :disabled="loading">
                     {{ $t('commons.button.cancel') }}
                 </el-button>
-                <el-button type="primary" @click="submit" :disabled="deleteInfo != deleteReq.database || loading">
+                <el-button type="primary" @click="submit" :disabled="loading">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 <script lang="ts" setup>
 import { FormInstance } from 'element-plus';
@@ -46,15 +35,14 @@ import i18n from '@/lang';
 import { deleteDatabase } from '@/api/modules/database';
 import { MsgSuccess } from '@/utils/message';
 
-let deleteReq = ref({
+let deleteMysqlReq = ref({
     id: 0,
     database: '',
     deleteBackup: false,
     forceDelete: false,
 });
-let dialogVisible = ref(false);
+let open = ref(false);
 let loading = ref(false);
-let deleteInfo = ref('');
 
 const deleteForm = ref<FormInstance>();
 
@@ -66,23 +54,23 @@ interface DialogProps {
 const emit = defineEmits<{ (e: 'search'): void }>();
 
 const acceptParams = async (prop: DialogProps) => {
-    deleteReq.value = {
+    deleteMysqlReq.value = {
         id: prop.id,
         database: prop.database,
         deleteBackup: false,
         forceDelete: false,
     };
-    dialogVisible.value = true;
+    open.value = true;
 };
 
 const submit = async () => {
     loading.value = true;
-    deleteDatabase(deleteReq.value)
+    deleteDatabase(deleteMysqlReq.value)
         .then(() => {
             loading.value = false;
             emit('search');
             MsgSuccess(i18n.global.t('commons.msg.deleteSuccess'));
-            dialogVisible.value = false;
+            open.value = false;
         })
         .catch(() => {
             loading.value = false;

@@ -1,35 +1,17 @@
 <template>
-    <div>
-        <el-drawer v-model="drawerVisible" :destroy-on-close="true" :close-on-click-modal="false" size="30%">
-            <template #header>
-                <DrawerHeader :header="$t('setting.sessionTimeout')" :back="handleClose" />
-            </template>
-            <el-form
-                ref="formRef"
-                label-position="top"
-                :rules="rules"
-                :model="form"
-                @submit.prevent
-                v-loading="loading"
-            >
-                <el-row type="flex" justify="center">
-                    <el-col :span="22">
-                        <el-form-item :label="$t('setting.sessionTimeout')" prop="sessionTimeout">
-                            <el-input clearable v-model.number="form.sessionTimeout" />
-                        </el-form-item>
-                    </el-col>
-                </el-row>
-            </el-form>
-            <template #footer>
-                <span class="dialog-footer">
-                    <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                    <el-button :disabled="loading" type="primary" @click="onSaveTimeout(formRef)">
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
-            </template>
-        </el-drawer>
-    </div>
+    <DrawerPro v-model="drawerVisible" :header="$t('setting.sessionTimeout')" @close="handleClose" size="small">
+        <el-form ref="formRef" label-position="top" :rules="rules" :model="form" @submit.prevent v-loading="loading">
+            <el-form-item :label="$t('setting.sessionTimeout')" prop="sessionTimeout">
+                <el-input clearable v-model.number="form.sessionTimeout" />
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
+            <el-button :disabled="loading" type="primary" @click="onSaveTimeout(formRef)">
+                {{ $t('commons.button.confirm') }}
+            </el-button>
+        </template>
+    </DrawerPro>
 </template>
 <script lang="ts" setup>
 import { reactive, ref } from 'vue';
@@ -37,7 +19,6 @@ import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { FormInstance } from 'element-plus';
 import { Rules, checkNumberRange } from '@/global/form-rules';
-import DrawerHeader from '@/components/drawer-header/index.vue';
 import { updateSetting } from '@/api/modules/setting';
 
 const emit = defineEmits<{ (e: 'search'): void }>();
@@ -67,6 +48,7 @@ const onSaveTimeout = async (formEl: FormInstance | undefined) => {
     if (!formEl) return;
     formEl.validate(async (valid) => {
         if (!valid) return;
+        loading.value = true;
         await updateSetting({ key: 'SessionTimeout', value: form.sessionTimeout + '' })
             .then(async () => {
                 MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));

@@ -1,12 +1,5 @@
 <template>
-    <el-dialog
-        v-model="open"
-        :title="$t('ssl.apply')"
-        :destroy-on-close="true"
-        :close-on-click-modal="false"
-        width="30%"
-        :before-close="handleClose"
-    >
+    <DialogPro v-model="open" :title="$t('ssl.apply')" size="small" @close="handleClose">
         <div class="text-center" v-loading="loading">
             <div v-if="ssl.websites && ssl.websites.length > 0">
                 <span>{{ $t('ssl.renewWebsite') }}</span>
@@ -14,7 +7,7 @@
                     <br />
                     <span>
                         <span v-for="(website, index) in ssl.websites" :key="index">
-                            <el-tag>{{ website.primaryDomain }}</el-tag>
+                            <el-tag type="info">{{ website.primaryDomain }}</el-tag>
                         </span>
                     </span>
                 </div>
@@ -25,17 +18,17 @@
         <template #footer>
             <span class="dialog-footer">
                 <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="submit()" :disabled="loading">
+                <el-button v-permission="'website_cert_manage'" type="primary" @click="submit()" :disabled="loading">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-dialog>
+    </DialogPro>
 </template>
 
 <script lang="ts" setup>
 import { Website } from '@/api/interface/website';
-import { ObtainSSL, RenewSSLByCA } from '@/api/modules/website';
+import { obtainSSL, renewSSLByCA } from '@/api/modules/website';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { ref } from 'vue';
@@ -62,9 +55,9 @@ const submit = async () => {
     loading.value = true;
     try {
         if (ssl.value.provider == 'selfSigned') {
-            await RenewSSLByCA({ SSLID: ssl.value.id });
+            await renewSSLByCA({ SSLID: ssl.value.id });
         } else {
-            await ObtainSSL({ ID: ssl.value.id });
+            await obtainSSL({ ID: ssl.value.id });
         }
         handleClose();
         MsgSuccess(i18n.global.t('ssl.applyStart'));

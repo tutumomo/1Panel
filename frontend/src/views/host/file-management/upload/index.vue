@@ -1,137 +1,242 @@
 <template>
-    <el-drawer
+    <DrawerPro
         v-model="open"
-        :before-close="handleClose"
-        size="40%"
-        :destroy-on-close="true"
-        :close-on-click-modal="false"
+        :header="$t('commons.button.upload')"
+        @before-close="requestClose"
+        size="normal"
+        :confirmBeforeClose="true"
     >
-        <template #header>
-            <DrawerHeader :header="$t('file.upload')" :back="handleClose" />
-        </template>
-        <div class="button-container">
-            <div>
-                <el-button type="primary" @click="upload('file')">
-                    {{ $t('file.upload') }}{{ $t('file.file') }}
-                </el-button>
-                <el-button type="primary" @click="upload('dir')">{{ $t('file.upload') }}{{ $t('file.dir') }}</el-button>
+        <template #content>
+            <el-alert
+                v-if="isAppendOnly"
+                class="mb-4"
+                type="warning"
+                :title="$t('xpack.tamper.tamperCreateHint')"
+                :closable="false"
+            />
+            <div class="upload-button flex flex-wrap justify-between items-center gap-4 pb-4 md:flex-nowrap">
+                <div class="flex flex-wrap gap-4">
+                    <el-button type="primary" :disabled="uploadLocked" @click="upload('file')">
+                        {{ $t('commons.button.upload') }}{{ $t('menu.files') }}
+                    </el-button>
+                    <el-button type="primary" :disabled="uploadLocked" @click="upload('dir')">
+                        {{ $t('commons.button.upload') }}{{ $t('file.dir') }}
+                    </el-button>
+                </div>
+                <el-button :disabled="uploadLocked" @click="clearFiles">{{ $t('file.clearList') }}</el-button>
             </div>
-            <el-button @click="clearFiles">{{ $t('file.clearList') }}</el-button>
-        </div>
 
-        <div>
-            <div class="el-upload-dragger" @dragover="handleDragover" @drop="handleDrop" @dragleave="handleDragleave">
-                <div class="flex items-center justify-center h-52">
-                    <div>
-                        <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-                        <div class="el-upload__text">
-                            {{ $t('file.dropHelper') }}
+            <div>
+                <div
+                    class="el-upload-dragger"
+                    :class="{ 'upload-dragger-disabled': uploadLocked }"
+                    @dragover="handleDragover"
+                    @drop="handleDrop"
+                    @dragleave="handleDragleave"
+                >
+                    <div class="flex items-center justify-center h-52">
+                        <div>
+                            <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+                            <div class="el-upload__text">
+                                {{ $t('file.dropHelper') }}
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <el-upload
-            action="#"
-            :auto-upload="false"
-            ref="uploadRef"
-            :on-change="fileOnChange"
-            :on-exceed="handleExceed"
-            :on-success="hadleSuccess"
-            :show-file-list="false"
-            multiple
-            v-model:file-list="uploaderFiles"
-            :limit="10"
-        >
-            <template #tip>
-                <el-text>{{ uploadHelper }}</el-text>
-                <el-progress v-if="loading" text-inside :stroke-width="20" :percentage="uploadPrecent"></el-progress>
-            </template>
-        </el-upload>
-
-        <div>
-            <p
-                v-for="(item, index) in uploaderFiles"
-                :key="index"
-                class="file-item"
-                @mouseover="hoverIndex = index"
-                @mouseout="hoverIndex = null"
+            <el-upload
+                action="#"
+                :auto-upload="false"
+                ref="uploadRef"
+                :on-change="fileOnChange"
+                :on-exceed="handleExceed"
+                :on-success="handleSuccess"
+                :show-file-list="false"
+                multiple
+                :disabled="uploadLocked"
+                v-model:file-list="uploaderFiles"
+                :limit="1000"
             >
-                <el-icon class="file-icon"><Document /></el-icon>
-                <span v-if="item.raw.webkitRelativePath != ''">{{ item.raw.webkitRelativePath }}</span>
-                <span v-else>{{ item.name }}</span>
-                <span v-if="item.status === 'success'" class="success-icon">
-                    <el-icon><Select /></el-icon>
-                </span>
-                <span v-else>
-                    <el-button
-                        class="delete-button"
-                        type="primary"
-                        link
-                        @click="removeFile(index)"
-                        :icon="Close"
-                    ></el-button>
-                </span>
-            </p>
-        </div>
+                <template #tip>
+                    <el-text>{{ uploadHelper }}</el-text>
+                    <div v-if="upLoading && uploadTotalCount > 1" class="mt-3 space-y-1">
+                        <div class="flex justify-between text-sm text-gray-500">
+                            <span>{{ $t('file.uploadOverallProgress') }}</span>
+                            <span>{{ uploadCurrentIndex + 1 }} / {{ uploadTotalCount }}</span>
+                        </div>
+                        <el-progress :stroke-width="20" :percentage="uploadOverallPercent" />
+                    </div>
+                    <div v-if="upLoading" :class="{ 'mt-3': upLoading && uploadTotalCount > 1 }" class="space-y-1">
+                        <div v-if="uploadTotalCount > 1" class="text-sm text-gray-500">
+                            {{ $t('file.uploadCurrentFileProgress') }}
+                        </div>
+                        <el-progress text-inside :stroke-width="16" :percentage="uploadPercent"></el-progress>
+                    </div>
+                </template>
+            </el-upload>
+
+            <div>
+                <p
+                    v-for="(item, index) in uploaderFiles"
+                    :key="index"
+                    class="file-item"
+                    @mouseover="hoverIndex = index"
+                    @mouseout="hoverIndex = null"
+                >
+                    <el-icon class="file-icon"><Document /></el-icon>
+                    <span v-if="item.raw.webkitRelativePath != ''">{{ item.raw.webkitRelativePath }}</span>
+                    <span v-else>{{ item.name }}</span>
+                    <span v-if="item.status === 'success'" class="success-icon">
+                        <el-icon><Select /></el-icon>
+                    </span>
+                    <span v-else>
+                        <el-button
+                            class="delete-button"
+                            type="primary"
+                            link
+                            @click="removeFile(index)"
+                            :disabled="uploadLocked"
+                            :icon="Close"
+                        ></el-button>
+                    </span>
+                </p>
+            </div>
+        </template>
+
         <template #footer>
             <span class="dialog-footer">
-                <el-button @click="handleClose" :disabled="loading">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button type="primary" @click="submit()" :disabled="loading || uploaderFiles.length == 0">
+                <el-button type="default" :loading="canceling" @click="requestClose()">
+                    {{ $t('commons.button.cancel') }}
+                </el-button>
+                <el-button type="primary" @click="submit()" :disabled="uploadLocked || uploaderFiles.length == 0">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-drawer>
+    </DrawerPro>
+    <ExistFileDialog ref="dialogExistFileRef" />
 </template>
 
 <script setup lang="ts">
-import { nextTick, reactive, ref } from 'vue';
-import { UploadFile, UploadFiles, UploadInstance, UploadProps, UploadRawFile } from 'element-plus';
-import { ChunkUploadFileData, UploadFileData } from '@/api/modules/files';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { UploadFile, UploadFiles, UploadInstance, UploadProps, UploadRawFile, genFileId } from 'element-plus';
+import { uploadContainerFile } from '@/api/modules/container';
+import { batchCheckFiles, stopChunkUpload, uploadFileData } from '@/api/modules/files';
+import { CHUNK_SIZE, uploadChunkWithRetry } from '@/utils/chunk-upload';
 import i18n from '@/lang';
-import DrawerHeader from '@/components/drawer-header/index.vue';
-import { MsgError, MsgSuccess } from '@/utils/message';
-import { Close } from '@element-plus/icons-vue';
+import { MsgError, MsgSuccess, MsgWarning } from '@/utils/message';
+import { Close, Document, UploadFilled } from '@element-plus/icons-vue';
+import ExistFileDialog from '@/components/exist-file/index.vue';
+import { newUUID } from '@/utils/id';
+import { getErrorMessage } from '@/utils/misc';
+import { useGlobalStore } from '@/composables/useGlobalStore';
 
 interface UploadFileProps {
     path: string;
+    isAppendOnly?: boolean;
+    containerID?: string;
 }
 
 const uploadRef = ref<UploadInstance>();
-const loading = ref(false);
-let uploadPrecent = ref(0);
+const upLoading = ref(false);
+const canceling = ref(false);
+const uploadLocked = computed(() => upLoading.value || canceling.value);
+let uploadPercent = ref(0);
+const uploadTotalCount = ref(0);
+const uploadCurrentIndex = ref(0);
+const uploadOverallPercent = computed(() => {
+    const total = uploadTotalCount.value;
+    if (!upLoading.value || total === 0) {
+        return 0;
+    }
+    const raw = (uploadCurrentIndex.value * 100 + uploadPercent.value) / total;
+    return Math.min(100, Math.round(raw));
+});
 const open = ref(false);
+const isAppendOnly = ref(false);
 const path = ref();
+const containerID = ref('');
+const targetNode = ref('');
 let uploadHelper = ref('');
+const dialogExistFileRef = ref();
+const abortController = ref<AbortController | null>(null);
+const activeChunkUpload = ref<{ uploadID: string; node: string } | null>(null);
+const { currentNode } = useGlobalStore();
 
 const em = defineEmits(['close']);
-const handleClose = () => {
+type DrawerCloseDone = () => void;
+
+const finishClose = (done?: DrawerCloseDone) => {
+    closePage();
+    done?.();
+};
+
+const requestClose = async (done?: DrawerCloseDone) => {
+    if (canceling.value) {
+        return;
+    }
+    if (!upLoading.value) {
+        finishClose(done);
+        return;
+    }
+
+    canceling.value = true;
+    try {
+        try {
+            await ElMessageBox.confirm(i18n.global.t('file.cancelUploadHelper'), i18n.global.t('file.cancelUpload'), {
+                confirmButtonText: i18n.global.t('commons.button.confirm'),
+                cancelButtonText: i18n.global.t('commons.button.cancel'),
+                type: 'info',
+            });
+        } catch {
+            return;
+        }
+
+        if (!upLoading.value) {
+            finishClose(done);
+            return;
+        }
+
+        const controller = abortController.value;
+        controller?.abort();
+        await cleanupActiveChunkUpload();
+        if (abortController.value === controller) {
+            abortController.value = null;
+        }
+        finishClose(done);
+    } finally {
+        canceling.value = false;
+    }
+};
+const closePage = () => {
     open.value = false;
-    uploadRef.value!.clearFiles();
+    upLoading.value = false;
+    uploadTotalCount.value = 0;
+    uploadCurrentIndex.value = 0;
+    clearFiles();
     em('close', false);
 };
-const state = reactive({
-    uploadEle: null,
-});
 const uploaderFiles = ref<UploadFiles>([]);
-const isUploadFolder = ref(false);
-const hoverIndex = ref(null);
-const uploadType = ref('file');
+const hoverIndex = ref<number | null>(null);
+const tmpFiles = ref<UploadFiles>([]);
+const breakFlag = ref(false);
 
-const upload = (commnad: string) => {
-    uploadType.value = commnad;
-    if (commnad == 'dir') {
-        state.uploadEle.webkitdirectory = true;
-    } else {
-        state.uploadEle.webkitdirectory = false;
+const upload = (command: string) => {
+    if (uploadLocked.value) {
+        return;
     }
-    isUploadFolder.value = true;
-    uploadRef.value.$el.querySelector('input').click();
+    const input = uploadRef.value?.$el.querySelector('input[type=file]') as HTMLInputElement | null;
+    if (!input) return;
+    input.webkitdirectory = command === 'dir';
+    input.value = '';
+    input.click();
 };
 
 const removeFile = (index: number) => {
+    if (uploadLocked.value) {
+        return;
+    }
     uploaderFiles.value.splice(index, 1);
 };
 
@@ -139,22 +244,33 @@ const handleDragover = (event: DragEvent) => {
     event.preventDefault();
 };
 
-const handleDrop = (event: DragEvent) => {
+const initTempFiles = () => {
+    tmpFiles.value = [];
+    breakFlag.value = false;
+};
+
+const handleDrop = async (event: DragEvent) => {
     event.preventDefault();
-    const items = event.dataTransfer.items;
+    if (uploadLocked.value) {
+        return;
+    }
+    initTempFiles();
+    const items = event.dataTransfer?.items;
 
     if (items) {
-        for (let i = 0; i < items.length; i++) {
-            const entry = items[i].webkitGetAsEntry();
-            if (entry) {
-                traverseFileTree(entry);
-            }
+        const entries = Array.from(items).map((item) => item.webkitGetAsEntry());
+        await Promise.all(entries.map((entry) => traverseFileTree(entry)));
+        if (!breakFlag.value) {
+            uploaderFiles.value = uploaderFiles.value.concat(tmpFiles.value);
+        } else {
+            MsgWarning(i18n.global.t('file.uploadOverLimit'));
         }
+        initTempFiles();
     }
 };
 
 const convertFileToUploadFile = (file: File, path: string): UploadFile => {
-    const uid = Date.now();
+    const uid = genFileId();
 
     const uploadRawFile: UploadRawFile = new File([file], file.name, {
         type: file.type,
@@ -175,23 +291,53 @@ const convertFileToUploadFile = (file: File, path: string): UploadFile => {
     };
 };
 
-const traverseFileTree = (item: any, path = '') => {
+const traverseFileTree = async (item: any, path = '') => {
     path = path || '';
+    if (!item) {
+        return;
+    }
     if (item.isFile) {
-        item.file((file: File) => {
-            uploaderFiles.value.push(convertFileToUploadFile(file, path));
+        if (uploaderFiles.value.length + tmpFiles.value.length >= 1000) {
+            breakFlag.value = true;
+            return;
+        }
+        await new Promise<void>((resolve) => {
+            item.file((file: File) => {
+                if (uploaderFiles.value.length + tmpFiles.value.length >= 1000) {
+                    breakFlag.value = true;
+                }
+                if (!breakFlag.value) {
+                    tmpFiles.value.push(convertFileToUploadFile(file, path));
+                }
+                resolve();
+            });
         });
     } else if (item.isDirectory) {
         const dirReader = item.createReader();
-        dirReader.readEntries((entries) => {
-            for (let i = 0; i < entries.length; i++) {
-                traverseFileTree(entries[i], path + item.name + '/');
+        const readEntries = async () => {
+            const entries = await new Promise<any[]>((resolve) => {
+                dirReader.readEntries((entries: any[] | PromiseLike<any[]>) => {
+                    resolve(entries);
+                });
+            });
+
+            if (entries.length === 0) {
+                return;
             }
-        });
+
+            for (const element of entries) {
+                await traverseFileTree(element, path + item.name + '/');
+                if (breakFlag.value) {
+                    return;
+                }
+            }
+            await readEntries();
+        };
+        await readEntries();
     }
 };
 
-const handleDragleave = (event) => {
+const handleDragleave = (event: { preventDefault: () => void }) => {
     event.preventDefault();
 };
 
@@ -211,131 +357,296 @@ const fileOnChange = (_uploadFile: UploadFile, uploadFiles: UploadFiles) => {
 };
 
 const clearFiles = () => {
-    uploadRef.value!.clearFiles();
+    uploadRef.value?.clearFiles();
+    uploaderFiles.value = [];
 };
 
-const handleExceed: UploadProps['onExceed'] = (files) => {
-    uploadRef.value!.clearFiles();
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i] as UploadRawFile;
-        uploadRef.value!.handleStart(file);
-    }
+const handleExceed: UploadProps['onExceed'] = () => {
+    clearFiles();
+    MsgWarning(i18n.global.t('file.uploadOverLimit'));
 };
 
-const hadleSuccess: UploadProps['onSuccess'] = (res, file) => {
+const handleSuccess: UploadProps['onSuccess'] = (res, file) => {
     file.status = 'success';
 };
 
 const submit = async () => {
-    loading.value = true;
-    let success = 0;
-    const files = uploaderFiles.value.slice();
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const fileSize = file.size;
-
-        uploadHelper.value = i18n.global.t('file.fileUploadStart', [file.name]);
-        if (fileSize <= 1024 * 1024 * 10) {
-            const formData = new FormData();
-            formData.append('file', file.raw);
-            if (file.raw.webkitRelativePath != '') {
-                formData.append('path', path.value + '/' + getPathWithoutFilename(file.raw.webkitRelativePath));
-            } else {
-                formData.append('path', path.value + '/' + getPathWithoutFilename(file.name));
+    if (uploadLocked.value) return;
+    const files = containerID.value
+        ? uploaderFiles.value.filter((file) => file.status !== 'success')
+        : uploaderFiles.value.slice();
+    if (containerID.value) {
+        await uploadFile(files, false);
+        return;
+    }
+    const fileNamesWithPath = Array.from(
+        new Set(files.map((file) => `${path.value}/${file.raw.webkitRelativePath || file.name}`)),
+    );
+    const existFiles = await batchCheckFiles(fileNamesWithPath);
+    if (existFiles.data.length > 0) {
+        const fileSizeMap = new Map(
+            files.map((file) => [`${path.value}/${file.raw.webkitRelativePath || file.name}`, file.size]),
+        );
+        existFiles.data.forEach((file) => {
+            if (fileSizeMap.has(file.path)) {
+                file.uploadSize = fileSizeMap.get(file.path);
             }
-            uploadPrecent.value = 0;
-            await UploadFileData(formData, {
-                onUploadProgress: (progressEvent) => {
-                    const progress = Math.round((progressEvent.loaded / progressEvent.total) * 100);
-                    uploadPrecent.value = progress;
-                },
-                timeout: 40000,
-            });
-            success++;
-            uploaderFiles.value[i].status = 'success';
-        } else {
-            const CHUNK_SIZE = 1024 * 1024 * 10;
-            const chunkCount = Math.ceil(fileSize / CHUNK_SIZE);
-            let uploadedChunkCount = 0;
-            for (let c = 0; c < chunkCount; c++) {
-                const start = c * CHUNK_SIZE;
-                const end = Math.min(start + CHUNK_SIZE, fileSize);
-                const chunk = file.raw.slice(start, end);
-                const formData = new FormData();
+        });
+        dialogExistFileRef.value.acceptParams({
+            paths: existFiles.data,
+            onConfirm: handleFileUpload,
+        });
+    } else {
+        await uploadFile(files, false);
+    }
+};
 
-                formData.append('filename', file.name);
-                if (file.raw.webkitRelativePath != '') {
-                    formData.append('path', path.value + '/' + getPathWithoutFilename(file.raw.webkitRelativePath));
-                } else {
-                    formData.append('path', path.value + '/' + getPathWithoutFilename(file.name));
-                }
-                formData.append('chunk', chunk);
-                formData.append('chunkIndex', c.toString());
-                formData.append('chunkCount', chunkCount.toString());
+const handleFileUpload = (action: 'skip' | 'overwrite', skippedPaths: string[] = []) => {
+    const files = uploaderFiles.value.slice();
+    if (action === 'skip') {
+        const filteredFiles = files.filter(
+            (file) => !skippedPaths.includes(`${path.value}/${file.raw.webkitRelativePath || file.name}`),
+        );
+        uploaderFiles.value = filteredFiles;
+        uploadFile(filteredFiles, false);
+    } else if (action === 'overwrite') {
+        uploadFile(files, true);
+    }
+};
 
-                try {
-                    await ChunkUploadFileData(formData, {
-                        onUploadProgress: (progressEvent) => {
-                            const progress = Math.round(
-                                ((uploadedChunkCount + progressEvent.loaded / progressEvent.total) * 100) / chunkCount,
-                            );
-                            uploadPrecent.value = progress;
+const uploadFile = async (files: any[], overwrite: boolean) => {
+    if (files.length == 0) {
+        clearFiles();
+        return;
+    }
+
+    upLoading.value = true;
+    uploadTotalCount.value = files.length;
+    const controller = new AbortController();
+    const uploadNode = containerID.value ? targetNode.value : currentNode.value;
+    const uploadContainerID = containerID.value;
+    abortController.value = controller;
+    let successCount = 0;
+    try {
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            uploadCurrentIndex.value = i;
+            uploadPercent.value = 0;
+            uploadHelper.value = i18n.global.t('file.fileUploadStart', [file.name]);
+
+            if (controller.signal.aborted) {
+                break;
+            }
+
+            let isSuccess = false;
+            try {
+                if (uploadContainerID) {
+                    const data = new FormData();
+                    data.append('containerID', uploadContainerID);
+                    data.append('path', getUploadPath(file));
+                    data.append('file', file.raw, getFilenameFromPath(file.raw.webkitRelativePath || file.name));
+                    await uploadContainerFile(data, {
+                        headers: { CurrentNode: uploadNode },
+                        signal: controller.signal,
+                        skipErrorMessage: true,
+                        timeout: 0,
+                        onUploadProgress: ({ loaded, total }) => {
+                            uploadPercent.value = total ? Math.round((loaded / total) * 100) : 0;
                         },
-                        timeout: 40000,
                     });
-                    uploadedChunkCount++;
-                } catch (error) {
-                    uploaderFiles.value[i].status = 'fail';
-                    break;
+                    isSuccess = true;
+                } else {
+                    isSuccess =
+                        Number(file.size) === 0
+                            ? await uploadEmptyFile(file, controller, uploadNode, overwrite)
+                            : await uploadChunkedFile(file, controller, uploadNode, overwrite);
                 }
-                if (uploadedChunkCount == chunkCount) {
-                    success++;
-                    uploaderFiles.value[i].status = 'success';
-                    break;
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    MsgError(getErrorMessage(error));
                 }
+            }
+
+            if (isSuccess) {
+                successCount++;
+                file.status = 'success';
+            } else {
+                file.status = 'fail';
             }
         }
 
-        if (i == files.length - 1) {
-            loading.value = false;
-            uploadHelper.value = '';
-            if (success == files.length) {
-                uploadRef.value!.clearFiles();
-                uploaderFiles.value = [];
-                MsgSuccess(i18n.global.t('file.uploadSuccess'));
+        if (successCount === files.length && !controller.signal.aborted) {
+            clearFiles();
+            MsgSuccess(i18n.global.t('file.uploadSuccess'));
+        }
+    } finally {
+        upLoading.value = false;
+        uploadTotalCount.value = 0;
+        uploadCurrentIndex.value = 0;
+        uploadHelper.value = '';
+        if (abortController.value === controller) {
+            abortController.value = null;
+        }
+    }
+};
+
+const uploadEmptyFile = async (
+    file: { raw: string | Blob },
+    controller: AbortController,
+    node: string,
+    overwrite: boolean,
+) => {
+    const formData = new FormData();
+    formData.append('file', file.raw);
+    formData.append('path', getUploadPath(file));
+    formData.append('overwrite', overwrite.toString());
+    uploadPercent.value = 0;
+    await uploadFileData(formData, {
+        onUploadProgress: (progressEvent) => {
+            uploadPercent.value = progressEvent.total
+                ? Math.round((progressEvent.loaded / progressEvent.total) * 100)
+                : 0;
+        },
+        headers: { CurrentNode: node },
+        skipErrorMessage: true,
+        timeout: 0,
+        signal: controller.signal,
+    });
+    return true;
+};
+
+const cleanupActiveChunkUpload = async () => {
+    const active = activeChunkUpload.value;
+    if (!active) {
+        return;
+    }
+    activeChunkUpload.value = null;
+    try {
+        await stopChunkUpload(active.uploadID, active.node);
+    } catch (error) {
+        console.error(error);
+    }
+};
+
+const uploadChunkedFile = async (
+    file: { size: number; raw: Blob; name: string },
+    controller: AbortController,
+    node: string,
+    overwrite: boolean,
+) => {
+    const fileSize = file.size;
+    const chunkCount = Math.ceil(fileSize / CHUNK_SIZE);
+    const uploadID = newUUID();
+    const uploadPath = getUploadPath(file);
+    const filename = getFilenameFromPath(file.name);
+    let uploadedChunkCount = 0;
+    activeChunkUpload.value = { uploadID, node };
+    try {
+        for (let c = 0; c < chunkCount; c++) {
+            if (controller.signal.aborted) {
+                return false;
+            }
+            const start = c * CHUNK_SIZE;
+            const end = Math.min(start + CHUNK_SIZE, fileSize);
+            const chunk = file.raw.slice(start, end);
+            const formData = new FormData();
+            formData.append('uploadID', uploadID);
+            formData.append('filename', filename);
+            formData.append('path', uploadPath);
+            formData.append('chunk', chunk);
+            formData.append('chunkIndex', c.toString());
+            formData.append('chunkCount', chunkCount.toString());
+            formData.append('offset', start.toString());
+            formData.append('fileSize', fileSize.toString());
+            formData.append('overwrite', overwrite.toString());
+
+            await uploadChunkWithRetry(
+                formData,
+                {
+                    headers: { CurrentNode: node },
+                    skipErrorMessage: true,
+                    timeout: 0,
+                    signal: controller.signal,
+                    onUploadProgress: (progressEvent) => {
+                        const chunkProgress = progressEvent.total ? progressEvent.loaded / progressEvent.total : 0;
+                        uploadPercent.value = Math.round(((uploadedChunkCount + chunkProgress) * 100) / chunkCount);
+                    },
+                },
+                controller.signal,
+            );
+            uploadedChunkCount++;
+        }
+        return uploadedChunkCount === chunkCount;
+    } catch (error) {
+        await cleanupActiveChunkUpload();
+        throw error;
+    } finally {
+        if (activeChunkUpload.value?.uploadID === uploadID) {
+            if (controller.signal.aborted) {
+                await cleanupActiveChunkUpload();
+            } else {
+                activeChunkUpload.value = null;
             }
         }
     }
+};
+
+const getUploadPath = (file) => {
+    return `${path.value}/${getPathWithoutFilename(file.raw.webkitRelativePath || file.name)}`;
 };
 
 const getPathWithoutFilename = (path: string) => {
     return path ? path.split('/').slice(0, -1).join('/') : path;
 };
 
-const acceptParams = (props: UploadFileProps) => {
-    path.value = props.path;
-    open.value = true;
-    uploadPrecent.value = 0;
-    uploadHelper.value = '';
-
-    nextTick(() => {
-        const uploadEle = document.querySelector('.el-upload__input');
-        state.uploadEle = uploadEle;
-    });
+const getFilenameFromPath = (path: string) => {
+    return path ? path.split('/').pop() : path;
 };
 
-defineExpose({ acceptParams });
+const acceptParams = (props: UploadFileProps) => {
+    if (uploadLocked.value) return;
+    containerID.value = props.containerID || '';
+    targetNode.value = currentNode.value;
+    path.value = props.path;
+    isAppendOnly.value = Boolean(props.isAppendOnly);
+    open.value = true;
+    uploadPercent.value = 0;
+    uploadTotalCount.value = 0;
+    uploadCurrentIndex.value = 0;
+    uploadHelper.value = '';
+    canceling.value = false;
+};
+
+const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (upLoading.value) {
+        event.preventDefault();
+        event.returnValue = i18n.global.t('file.cancelUploadHelper');
+    }
+};
+onMounted(() => window.addEventListener('beforeunload', beforeUnload));
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', beforeUnload);
+    abortController.value?.abort();
+    void cleanupActiveChunkUpload();
+});
+
+defineExpose({ acceptParams, handleDrop, open });
 </script>
 
 <style lang="scss" scoped>
-.button-container {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 10px;
+.upload-button {
+    .el-button + .el-button {
+        margin-left: 0;
+    }
+}
+
+.upload-dragger-disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
 .file-item {
-    font-size: 12px;
+    font-size: 14px;
     color: #888;
     position: relative;
     display: flex;

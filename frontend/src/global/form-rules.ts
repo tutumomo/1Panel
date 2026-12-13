@@ -1,14 +1,18 @@
 import i18n from '@/lang';
 import { FormItemRule } from 'element-plus';
 
-const checkNoSpace = (rule: any, value: any, callback: any) => {
+type ValidatorValue = string;
+type ValidatorCallback = (error?: Error) => void;
+type RuleValidator = (rule: FormItemRule, value: ValidatorValue, callback: ValidatorCallback) => void;
+
+const checkNoSpace: RuleValidator = (_rule, value, callback) => {
     if (value.indexOf(' ') !== -1) {
         return callback(new Error(i18n.global.t('setting.noSpace')));
     }
     callback();
 };
 
-const checkIp = (rule: any, value: any, callback: any) => {
+const checkIp: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.requiredInput')));
     } else {
@@ -22,7 +26,21 @@ const checkIp = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkIpV6 = (rule: any, value: any, callback: any) => {
+const checkIpv4: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback();
+    } else {
+        const reg =
+            /^(\d{1,2}|1\d\d|2[0-4]\d|25[0-5])\.(\d{1,2}|1\d\d|2[0-4]\d|25[0-5])\.(\d{1,2}|1\d\d|2[0-4]\d|25[0-5])\.(\d{1,2}|1\d\d|2[0-4]\d|25[0-5])$/;
+        if (!reg.test(value) && value !== '') {
+            callback(new Error(i18n.global.t('commons.rule.ip')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkIpV6: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.requiredInput')));
     } else {
@@ -49,7 +67,7 @@ const checkIpV6 = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkIpV4V6OrDomain = (rule: any, value: any, callback: any) => {
+const checkIpV4V6OrDomain: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.requiredInput')));
     } else {
@@ -78,7 +96,24 @@ const checkIpV4V6OrDomain = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkHost = (rule: any, value: any, callback: any) => {
+const checkDomainOrIP: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback();
+    } else {
+        const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+        const ipv6Regex =
+            /^(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:|(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}|(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}|(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}|(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:(?:(?::[0-9a-fA-F]{1,4}){1,6})|:(?:(?::[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(?::[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(?:ffff(?::0{1,4}){0,1}:){0,1}(?:(?:25[0-5]|(?:2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(?:25[0-5]|(?:2[0-4]|1{0,1}[0-9]){0,1}[0-9])|(?:[0-9a-fA-F]{1,4}:){1,4}:(?:(?:25[0-5]|(?:2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(?:25[0-5]|(?:2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
+        const domainRegex = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/i;
+
+        if (ipv4Regex.test(value) || ipv6Regex.test(value) || domainRegex.test(value)) {
+            callback();
+        } else {
+            callback(new Error(i18n.global.t('commons.rule.domain')));
+        }
+    }
+};
+
+const checkHost: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.requiredInput')));
     } else {
@@ -93,7 +128,7 @@ const checkHost = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkIllegal = (rule: any, value: any, callback: any) => {
+const checkIllegal: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.requiredInput')));
         return;
@@ -107,7 +142,8 @@ const checkIllegal = (rule: any, value: any, callback: any) => {
         value.indexOf('`') !== -1 ||
         value.indexOf('(') !== -1 ||
         value.indexOf(')') !== -1 ||
-        value.indexOf("'") !== -1
+        value.indexOf('>') !== -1 ||
+        value.indexOf('<') !== -1
     ) {
         callback(new Error(i18n.global.t('commons.rule.illegalInput')));
     } else {
@@ -115,7 +151,31 @@ const checkIllegal = (rule: any, value: any, callback: any) => {
     }
 };
 
-const complexityPassword = (rule: any, value: any, callback: any) => {
+const checkDatabaseUsername: RuleValidator = (_rule, value, callback) => {
+    if (value && /[&|;'`$()"><\n\r]/.test(value)) {
+        callback(new Error(i18n.global.t('commons.rule.illegalInput')));
+        return;
+    }
+    callback();
+};
+
+const checkDatabasePassword: RuleValidator = (_rule, value, callback) => {
+    if (!value) {
+        callback();
+        return;
+    }
+    if (value.includes(' ')) {
+        callback(new Error(i18n.global.t('setting.noSpace')));
+        return;
+    }
+    if (/[&|;'`$()"><\n\r]/.test(value)) {
+        callback(new Error(i18n.global.t('commons.rule.illegalInput')));
+        return;
+    }
+    callback();
+};
+
+const complexityPassword: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.complexityPassword')));
     } else {
@@ -128,11 +188,11 @@ const complexityPassword = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkName = (rule: any, value: any, callback: any) => {
+const checkName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.commonName')));
     } else {
-        const reg = /^[a-zA-Z0-9\u4e00-\u9fa5]{1}[a-zA-Z0-9_.\u4e00-\u9fa5-]{0,128}$/;
+        const reg = /^[a-zA-Z0-9\u4e00-\u9fa5]{1}[a-zA-Z0-9_.\u4e00-\u9fa5-]{0,127}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.commonName')));
         } else {
@@ -141,11 +201,11 @@ const checkName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkUserName = (rule: any, value: any, callback: any) => {
+const checkUserName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.userName')));
     } else {
-        const reg = /[a-zA-Z0-9_\u4e00-\u9fa5]{3,30}$/;
+        const reg = /^[a-zA-Z0-9_\u4e00-\u9fa5]{3,30}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.userName')));
         } else {
@@ -154,11 +214,11 @@ const checkUserName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkSimpleName = (rule: any, value: any, callback: any) => {
+const checkSimpleName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.simpleName')));
     } else {
-        const reg = /^[a-zA-Z0-9]{1}[a-zA-Z0-9_]{1,29}$/;
+        const reg = /^[a-zA-Z0-9]{1}[a-zA-Z0-9_]{2,29}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.simpleName')));
         } else {
@@ -167,11 +227,37 @@ const checkSimpleName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkDBName = (rule: any, value: any, callback: any) => {
+const checkSimplePassword: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.simplePassword')));
+    } else {
+        const reg = /^[a-zA-Z0-9]{1}[a-zA-Z0-9_]{0,29}$/;
+        if (!reg.test(value) && value !== '') {
+            callback(new Error(i18n.global.t('commons.rule.simplePassword')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkAuthBasicPassword: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.authBasicPassword')));
+    } else {
+        const reg = /^[a-zA-Z0-9_\-\.@$!%*?&]{1,72}$/;
+        if (!reg.test(value)) {
+            callback(new Error(i18n.global.t('commons.rule.authBasicPassword')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkDBName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.dbName')));
     } else {
-        const reg = /^[a-zA-Z0-9\u4e00-\u9fa5]{1}[a-zA-Z0-9_.\u4e00-\u9fa5-]{0,64}$/;
+        const reg = /^[a-zA-Z0-9\u4e00-\u9fa5]{1}[a-zA-Z0-9_.\u4e00-\u9fa5-]{0,63}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.dbName')));
         } else {
@@ -180,11 +266,24 @@ const checkDBName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkImageName = (rule: any, value: any, callback: any) => {
+const checkComposeName: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.composeName')));
+    } else {
+        const reg = /^[a-z0-9]{1}[a-z0-9_-]{0,255}$/;
+        if (!reg.test(value) && value !== '') {
+            callback(new Error(i18n.global.t('commons.rule.composeName')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkImageName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.imageName')));
     } else {
-        const reg = /^[a-zA-Z0-9]{1}[a-z:A-Z0-9_/.-]{0,150}$/;
+        const reg = /^[a-zA-Z0-9]{1}[a-z:@A-Z0-9_/.-]{0,255}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.imageName')));
         } else {
@@ -193,7 +292,7 @@ const checkImageName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkVolumeName = (rule: any, value: any, callback: any) => {
+const checkVolumeName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.volumeName')));
     } else {
@@ -206,20 +305,33 @@ const checkVolumeName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkLinuxName = (rule: any, value: any, callback: any) => {
+const checkLinuxName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
-        callback(new Error(i18n.global.t('commons.rule.linuxName', ['/\\:*?\'"<>|'])));
+        callback(new Error(i18n.global.t('commons.rule.linuxName', ['/\\:*?\'"()<>|'])));
     } else {
-        const reg = /^[^/\\\"'|<>?*]{1,128}$/;
+        const reg = /^[^/\\\"'|<>()?*]{1,128}$/;
         if (!reg.test(value) && value !== '') {
-            callback(new Error(i18n.global.t('commons.rule.linuxName', ['/\\:*?\'"<>|'])));
+            callback(new Error(i18n.global.t('commons.rule.linuxName', ['/\\:*?\'"()<>|'])));
         } else {
             callback();
         }
     }
 };
 
-const checkDatabaseName = (rule: any, value: any, callback: any) => {
+const checkSupervisorName: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.supervisorName')));
+    } else {
+        const reg = /^[a-zA-Z0-9]{1}[a-zA-Z0-9_-]{0,127}$/;
+        if (!reg.test(value) && value !== '') {
+            callback(new Error(i18n.global.t('commons.rule.supervisorName')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkDatabaseName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.databaseName')));
     } else {
@@ -232,7 +344,7 @@ const checkDatabaseName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkAppName = (rule: any, value: any, callback: any) => {
+const checkAppName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.appName')));
     } else {
@@ -245,7 +357,46 @@ const checkAppName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkDomain = (rule: any, value: any, callback: any) => {
+const checkAlias: RuleValidator = (_rule, value, callback) => {
+    if (!value) {
+        callback(new Error(i18n.global.t('commons.rule.alias')));
+        return;
+    }
+    const reg = /^(?![-_])[A-Za-z0-9._-]{0,126}[A-Za-z0-9.]$/;
+    if (!reg.test(value)) {
+        callback(new Error(i18n.global.t('commons.rule.alias')));
+    } else {
+        callback();
+    }
+};
+
+const checkVMName: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.vmName')));
+    } else {
+        const reg = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+        if (!reg.test(value)) {
+            callback(new Error(i18n.global.t('commons.rule.vmName')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkVMNetwork: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.vmNetwork')));
+    } else {
+        const reg = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
+        if (!reg.test(value)) {
+            callback(new Error(i18n.global.t('commons.rule.vmNetwork')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkDomain: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.domain')));
     } else {
@@ -259,7 +410,7 @@ const checkDomain = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkDomainWithPort = (rule: any, value: any, callback: any) => {
+const checkDomainWithPort: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.domain')));
     } else {
@@ -273,7 +424,7 @@ const checkDomainWithPort = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkIntegerNumber = (rule: any, value: any, callback: any) => {
+const checkIntegerNumber: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.integer')));
     } else {
@@ -286,7 +437,7 @@ const checkIntegerNumber = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkIntegerNumberWith0 = (rule: any, value: any, callback: any) => {
+const checkIntegerNumberWith0: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.integer')));
     } else {
@@ -299,7 +450,7 @@ const checkIntegerNumberWith0 = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkFloatNumber = (rule: any, value: any, callback: any) => {
+const checkFloatNumber: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.integer')));
     } else {
@@ -312,7 +463,7 @@ const checkFloatNumber = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkParamCommon = (rule: any, value: any, callback: any) => {
+const checkParamCommon: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.paramName')));
     } else {
@@ -325,7 +476,7 @@ const checkParamCommon = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkParamComplexity = (rule: any, value: any, callback: any) => {
+const checkParamComplexity: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.paramComplexity', ['.%@!~_-'])));
     } else {
@@ -338,7 +489,7 @@ const checkParamComplexity = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkParamUrlAndPort = (rule: any, value: any, callback: any) => {
+const checkParamUrlAndPort: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.paramUrlAndPort')));
     } else {
@@ -352,7 +503,7 @@ const checkParamUrlAndPort = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkPort = (rule: any, value: any, callback: any) => {
+const checkPort: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.port')));
     } else {
@@ -365,11 +516,11 @@ const checkPort = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkDoc = (rule: any, value: any, callback: any) => {
+const checkDoc: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.nginxDoc')));
     } else {
-        const reg = /^[A-Za-z0-9\n./]+$/;
+        const reg = /^[A-Za-z0-9\n./_-]+$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.nginxDoc')));
         } else {
@@ -390,7 +541,7 @@ export function checkNumberRange(min: number, max: number): FormItemRule {
 }
 
 export function checkFloatNumberRange(min: number, max: number): FormItemRule {
-    let validatorFunc = function (rule: any, value: any, callback: any) {
+    const validatorFunc: RuleValidator = (_rule, value, callback) => {
         if (value === '' || typeof value === 'undefined' || value == null) {
             callback(new Error(i18n.global.t('commons.rule.disableFunction')));
         } else {
@@ -409,11 +560,11 @@ export function checkFloatNumberRange(min: number, max: number): FormItemRule {
     };
 }
 
-const checkContainerName = (rule: any, value: any, callback: any) => {
+const checkContainerName: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback();
     } else {
-        const reg = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,127}$/;
+        const reg = /^[a-zA-Z0-9]{1}[a-zA-Z0-9_.-]{1,127}$/;
         if (!reg.test(value) && value !== '') {
             callback(new Error(i18n.global.t('commons.rule.containerName')));
         } else {
@@ -422,7 +573,7 @@ const checkContainerName = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkDisableFunctions = (rule: any, value: any, callback: any) => {
+const checkDisableFunctions: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.disableFunction')));
     } else {
@@ -435,7 +586,7 @@ const checkDisableFunctions = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkLeechExts = (rule: any, value: any, callback: any) => {
+const checkLeechExts: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.leechExts')));
     } else {
@@ -448,7 +599,7 @@ const checkLeechExts = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkParamSimple = (rule: any, value: any, callback: any) => {
+const checkParamSimple: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback();
     } else {
@@ -461,7 +612,7 @@ const checkParamSimple = (rule: any, value: any, callback: any) => {
     }
 };
 
-const checkFilePermission = (rule, value, callback) => {
+const checkFilePermission: RuleValidator = (_rule, value, callback) => {
     if (value === '' || typeof value === 'undefined' || value == null) {
         callback(new Error(i18n.global.t('commons.rule.filePermission')));
     } else {
@@ -474,6 +625,78 @@ const checkFilePermission = (rule, value, callback) => {
     }
 };
 
+const checkPHPExtensions: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.phpExtension')));
+    } else {
+        const reg = /^[a-z0-9,_]+$/;
+        if (!reg.test(value)) {
+            callback(new Error(i18n.global.t('commons.rule.phpExtension')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkHttpOrHttps: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback(new Error(i18n.global.t('commons.rule.paramHttp')));
+    } else {
+        const regHttpHttps = /^(http|https):\/\//;
+        if (!regHttpHttps.test(value)) {
+            callback(new Error(i18n.global.t('commons.rule.paramHttp')));
+        } else {
+            callback();
+        }
+    }
+};
+
+const checkPhone: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || typeof value === 'undefined' || value == null) {
+        callback();
+    } else {
+        const reg = /^(?:(?:\+|00)86)?1[3-9]\d{9}$/;
+        if (!reg.test(value) && value !== '') {
+            callback(new Error(i18n.global.t('commons.rule.phone')));
+        } else {
+            callback();
+        }
+    }
+};
+
+export function checkMaxLength(maxLength: number): FormItemRule {
+    return {
+        required: false,
+        trigger: 'blur',
+        type: 'string',
+        validator: (_rule: FormItemRule, value: ValidatorValue, callback: ValidatorCallback) => {
+            if (value === '' || typeof value === 'undefined' || value == null) {
+                callback();
+            } else {
+                if (value.length > maxLength) {
+                    callback(new Error(i18n.global.t('commons.rule.maxLength', [maxLength])));
+                } else {
+                    callback();
+                }
+            }
+        },
+    };
+}
+
+const checkIpv4orV6: RuleValidator = (_rule, value, callback) => {
+    if (value === '' || value == null) {
+        return callback();
+    }
+
+    const ipv4 = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+    const ipv6 = /^((?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}|(?:[A-Fa-f0-9]{1,4}:){1,7}:|:(?::[A-Fa-f0-9]{1,4}){1,7})$/;
+
+    if (!ipv4.test(value) && !ipv6.test(value)) {
+        return callback(new Error(i18n.global.t('commons.rule.ip')));
+    }
+    callback();
+};
+
 interface CommonRule {
     requiredInput: FormItemRule;
     requiredSelect: FormItemRule;
@@ -482,8 +705,12 @@ interface CommonRule {
     name: FormItemRule;
     userName: FormItemRule;
     simpleName: FormItemRule;
+    simplePassword: FormItemRule;
+    databaseUsername: FormItemRule;
+    databasePassword: FormItemRule;
     dbName: FormItemRule;
     imageName: FormItemRule;
+    composeName: FormItemRule;
     volumeName: FormItemRule;
     linuxName: FormItemRule;
     password: FormItemRule;
@@ -494,6 +721,7 @@ interface CommonRule {
     floatNumber: FormItemRule;
     ip: FormItemRule;
     ipV6: FormItemRule;
+    ipv4: FormItemRule;
     ipV4V6OrDomain: FormItemRule;
     host: FormItemRule;
     illegal: FormItemRule;
@@ -507,12 +735,22 @@ interface CommonRule {
     leechExts: FormItemRule;
     domainWithPort: FormItemRule;
     filePermission: FormItemRule;
+    phpExtensions: FormItemRule;
+    supervisorName: FormItemRule;
+    domainOrIP: FormItemRule;
+    authBasicPassword: FormItemRule;
+    ipv4orV6: FormItemRule;
+    alias: FormItemRule;
 
     paramCommon: FormItemRule;
     paramComplexity: FormItemRule;
     paramPort: FormItemRule;
     paramExtUrl: FormItemRule;
     paramSimple: FormItemRule;
+    paramHttp: FormItemRule;
+    phone: FormItemRule;
+    vmName: FormItemRule;
+    vmNetwork: FormItemRule;
 }
 
 export const Rules: CommonRule = {
@@ -544,9 +782,19 @@ export const Rules: CommonRule = {
         validator: checkSimpleName,
         trigger: 'blur',
     },
+    simplePassword: {
+        required: true,
+        validator: checkSimplePassword,
+        trigger: 'blur',
+    },
     dbName: {
         required: true,
         validator: checkDBName,
+        trigger: 'blur',
+    },
+    composeName: {
+        required: true,
+        validator: checkComposeName,
         trigger: 'blur',
     },
     imageName: {
@@ -638,6 +886,14 @@ export const Rules: CommonRule = {
         required: true,
         trigger: 'blur',
     },
+    databaseUsername: {
+        validator: checkDatabaseUsername,
+        trigger: 'blur',
+    },
+    databasePassword: {
+        validator: checkDatabasePassword,
+        trigger: 'blur',
+    },
     port: {
         required: true,
         trigger: 'blur',
@@ -696,6 +952,11 @@ export const Rules: CommonRule = {
         trigger: 'blur',
         validator: checkLeechExts,
     },
+    supervisorName: {
+        required: true,
+        trigger: 'blur',
+        validator: checkSupervisorName,
+    },
     paramSimple: {
         required: true,
         trigger: 'blur',
@@ -710,5 +971,50 @@ export const Rules: CommonRule = {
         required: true,
         validator: checkFilePermission,
         trigger: 'blur',
+    },
+    phpExtensions: {
+        required: true,
+        validator: checkPHPExtensions,
+        trigger: 'blur',
+    },
+    paramHttp: {
+        required: true,
+        validator: checkHttpOrHttps,
+        trigger: 'blur',
+    },
+    ipv4: {
+        validator: checkIpv4,
+        trigger: 'blur',
+    },
+    domainOrIP: {
+        validator: checkDomainOrIP,
+        trigger: 'blur',
+    },
+    phone: {
+        validator: checkPhone,
+        trigger: 'blur',
+    },
+    authBasicPassword: {
+        validator: checkAuthBasicPassword,
+        trigger: 'blur',
+    },
+    ipv4orV6: {
+        validator: checkIpv4orV6,
+        trigger: 'blur',
+    },
+    alias: {
+        required: true,
+        validator: checkAlias,
+        trigger: 'blur',
+    },
+    vmName: {
+        required: true,
+        validator: checkVMName,
+        trigger: 'blur',
+    },
+    vmNetwork: {
+        required: true,
+        validator: checkVMNetwork,
+        trigger: ['blur', 'change'],
     },
 };

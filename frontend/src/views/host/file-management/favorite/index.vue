@@ -1,24 +1,36 @@
 <template>
-    <el-drawer v-model="open" :before-close="handleClose" :close-on-click-modal="false" size="50%">
-        <template #header>
-            <DrawerHeader :header="$t('file.favorite')" :back="handleClose" />
+    <DrawerPro v-model="open" :header="$t('file.favorite')" @close="handleClose" size="large">
+        <template #content>
+            <ComplexTable :pagination-config="paginationConfig" :data="data" @search="search">
+                <el-table-column :label="$t('file.path')" show-overflow-tooltip prop="path">
+                    <template #default="{ row }">
+                        <el-tooltip class="box-item" effect="dark" :content="row.path" v-bind="TABLE_TOOLTIP_OPTIONS">
+                            <span class="table-link text-ellipsis" @click="toFavorite(row)" type="primary">
+                                <svg-icon v-if="row.isDir" className="table-icon" iconName="p-file-folder"></svg-icon>
+                                <svg-icon v-else className="table-icon" iconName="p-file-normal"></svg-icon>
+                                {{ row.name }}
+                            </span>
+                        </el-tooltip>
+                    </template>
+                </el-table-column>
+                <fu-table-operations :buttons="buttons" :label="$t('commons.table.operate')" fix />
+            </ComplexTable>
         </template>
-        <ComplexTable :pagination-config="paginationConfig" :data="data" @search="search">
-            <el-table-column :label="$t('file.path')" show-overflow-tooltip prop="path"></el-table-column>
-            <fu-table-operations :buttons="buttons" :label="$t('commons.table.operate')" fix />
-        </ComplexTable>
-    </el-drawer>
+    </DrawerPro>
 </template>
 
 <script setup lang="ts">
-import { SearchFavorite, RemoveFavorite } from '@/api/modules/files';
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
+import { readCachedPageSize } from '@/utils/panel-cache';
+import { searchFavorite, removeFavorite } from '@/api/modules/files';
 import i18n from '@/lang';
 import { reactive, ref } from 'vue';
+import { File } from '@/api/interface/file';
 
 const paginationConfig = reactive({
     cacheSizeKey: 'favorite-page-size',
     currentPage: 1,
-    pageSize: 20,
+    pageSize: readCachedPageSize('favorite-page-size') || 20,
     total: 0,
 });
 const req = reactive({
@@ -27,11 +39,20 @@ const req = reactive({
 });
 const open = ref(false);
 const data = ref([]);
-const em = defineEmits(['close']);
+const em = defineEmits(['close', 'jump', 'to-favorite']);
 
 const handleClose = () => {
     open.value = false;
     em('close', false);
+};
+
+const toFavorite = (row: File.Favorite) => {
+    open.value = false;
+    em('to-favorite', row);
+};
+const openDir = (url: string) => {
+    open.value = false;
+    em('jump', url);
 };
 
 const acceptParams = () => {
@@ -42,7 +63,7 @@ const search = async () => {
     try {
         req.page = paginationConfig.currentPage;
         req.pageSize = paginationConfig.pageSize;
-        const res = await SearchFavorite(req);
+        const res = await searchFavorite(req);
         data.value = res.data.items;
         paginationConfig.total = res.data.total;
         open.value = true;
@@ -55,15 +76,23 @@ const singleDel = async (id: number) => {
         cancelButtonText: i18n.global.t('commons.button.cancel'),
     }).then(async () => {
         try {
-            await RemoveFavorite(id);
-            search();
+            await removeFavorite(id);
+            await search();
         } catch (error) {}
     });
 };
 
 const buttons = [
     {
+        label: i18n.global.t('commons.button.open'),
+        click: (row: any) => {
+            openDir(row.path);
+        },
+    },
+    {
         label: i18n.global.t('commons.button.delete'),
+        permission: true,
+        nodeAdmin: true,
         click: (row: any) => {
             singleDel(row.id);
         },

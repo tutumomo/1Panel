@@ -47,24 +47,21 @@
 
 <script setup lang="ts">
 import { ref, onMounted, reactive } from 'vue';
-import { getSettingInfo, handleExpired } from '@/api/modules/setting';
+import { getSettingBaseInfo } from '@/api/modules/setting';
+import { handleExpired } from '@/api/modules/auth';
 import { ElForm } from 'element-plus';
 import i18n from '@/lang';
 import { Rules } from '@/global/form-rules';
-import router from '@/routers';
 import { MsgError, MsgSuccess } from '@/utils/message';
+import { routerToName } from '@/utils/router';
 
 let isComplexity = ref(false);
 
 type FormInstance = InstanceType<typeof ElForm>;
 const passFormRef = ref<FormInstance>();
 const passRules = reactive({
-    oldPass: [Rules.noSpace, Rules.requiredInput],
-    newPass: [
-        Rules.requiredInput,
-        Rules.noSpace,
-        { min: 6, message: i18n.global.t('commons.rule.commonPassword'), trigger: 'blur' },
-    ],
+    oldPass: [Rules.requiredInput, Rules.noSpace],
+    newPass: [Rules.requiredInput, Rules.noSpace],
     newPassComplexity: [Rules.requiredInput, Rules.noSpace, Rules.password],
     rePass: [Rules.requiredInput, Rules.noSpace, { validator: checkPasswordSame, trigger: 'blur' }],
 });
@@ -94,13 +91,13 @@ const submitChangePassword = async (formEl: FormInstance | undefined) => {
         }
         await handleExpired({ oldPassword: passForm.oldPass, newPassword: password });
         MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-        router.push({ name: 'home' });
+        routerToName('home');
     });
 };
 const search = async () => {
-    const res = await getSettingInfo();
+    const res = await getSettingBaseInfo();
     let settingForm = res.data;
-    isComplexity.value = settingForm?.complexityVerification === 'enable';
+    isComplexity.value = settingForm?.complexityVerification === 'Enable';
 };
 
 onMounted(() => {

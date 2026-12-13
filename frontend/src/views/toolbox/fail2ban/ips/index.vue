@@ -1,37 +1,32 @@
 <template>
-    <el-drawer :close-on-click-modal="false" v-model="drawerVisible" size="30%">
-        <template #header>
-            <Header :header="$t('toolbox.fail2ban.' + form.operate + 'IP')" :back="handleClose"></Header>
-        </template>
-
+    <DrawerPro
+        v-model="drawerVisible"
+        :header="$t('toolbox.fail2ban.' + form.operate + 'IP')"
+        @close="handleClose"
+        size="small"
+    >
         <el-form ref="formRef" label-position="top" :model="form" @submit.prevent :rules="rules" v-loading="loading">
-            <el-row type="flex" justify="center">
-                <el-col :span="22">
-                    <el-form-item :label="$t('toolbox.fail2ban.' + form.operate + 'IP')" prop="ips">
-                        <el-input :autosize="{ minRows: 2 }" type="textarea" clearable v-model="form.ips" />
-                    </el-form-item>
-                </el-col>
-            </el-row>
+            <el-form-item :label="$t('toolbox.fail2ban.' + form.operate + 'IP')" prop="ips">
+                <el-input :rows="25" type="textarea" clearable v-model="form.ips" />
+            </el-form-item>
         </el-form>
         <template #footer>
             <span class="dialog-footer">
                 <el-button @click="drawerVisible = false">{{ $t('commons.button.cancel') }}</el-button>
-                <el-button :disabled="loading" type="primary" @click="onSave(formRef)">
+                <el-button v-permission v-node-admin :disabled="loading" type="primary" @click="onSave(formRef)">
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-drawer>
+    </DrawerPro>
 </template>
 <script lang="ts" setup>
 import { reactive, ref } from 'vue';
 import { operatorFail2banSSHD, searchFail2ban } from '@/api/modules/toolbox';
-import Header from '@/components/drawer-header/index.vue';
 import { FormInstance } from 'element-plus';
 import { MsgSuccess } from '@/utils/message';
 import i18n from '@/lang';
-import { checkCidr, checkIpV4V6 } from '@/utils/util';
-
+import { checkCidr, checkIpV4V6 } from '@/utils/validate';
 const emit = defineEmits<{ (e: 'search'): void }>();
 
 const drawerVisible = ref(false);
@@ -49,6 +44,9 @@ function checkIPs(rule: any, value: any, callback: any) {
     if (form.ips !== '') {
         let addr = form.ips.split('\n');
         for (const item of addr) {
+            if (item === '') {
+                continue;
+            }
             if (item.indexOf('/') !== -1) {
                 if (checkCidr(item)) {
                     return callback(new Error(i18n.global.t('firewall.addressFormatError')));
@@ -95,9 +93,16 @@ const onSave = async (formEl: FormInstance | undefined) => {
                 type: 'info',
             },
         ).then(async () => {
+            let ipItems = form.ips.split('\n');
+            let ips = [];
+            for (const item of ipItems) {
+                if (item !== '') {
+                    ips.push(item);
+                }
+            }
             let param = {
                 operate: form.operate,
-                ips: form.ips.split('\n'),
+                ips: ips,
             };
             loading.value = true;
             await operatorFail2banSSHD(param)

@@ -1,88 +1,131 @@
 <template>
-    <el-drawer v-model="dialogVisible" :destroy-on-close="true" :close-on-click-modal="false" size="30%">
-        <template #header>
-            <DrawerHeader :header="$t('database.databaseConnInfo')" :back="handleClose" />
-        </template>
-        <el-form @submit.prevent v-loading="loading" ref="formRef" :model="form" label-position="top">
-            <el-row type="flex" justify="center" v-if="form.from === 'local'">
-                <el-col :span="22">
-                    <el-form-item :label="$t('database.containerConn')">
-                        <el-tag>
-                            {{ form.serviceName + ':3306' }}
-                        </el-tag>
-                        <CopyButton :content="form.serviceName + ':3306'" type="icon" />
-                        <span class="input-help">
-                            {{ $t('database.containerConnHelper') }}
-                        </span>
-                    </el-form-item>
-                    <el-form-item :label="$t('database.remoteConn')">
-                        <el-tooltip v-if="loadConnInfo(true).length > 48" :content="loadConnInfo(true)" placement="top">
-                            <el-tag>{{ loadConnInfo(true).substring(0, 48) }}...</el-tag>
-                        </el-tooltip>
-                        <el-tag v-else>{{ loadConnInfo(true) }}</el-tag>
-                        <CopyButton :content="form.systemIP + ':' + form.port" type="icon" />
-                        <span class="input-help">{{ $t('database.remoteConnHelper2') }}</span>
-                    </el-form-item>
+    <DrawerPro v-model="dialogVisible" :header="$t('database.databaseConnInfo')" @close="handleClose" size="small">
+        <el-form @submit.prevent v-loading="loading" ref="formRef" :rules="rules" :model="form" label-position="top">
+            <el-form-item v-if="form.from === 'local'">
+                <template #label>
+                    <div class="flex items-center justify-between">
+                        <span>{{ $t('database.containerConn') }}</span>
+                        <el-button link @click="copyConnURL(true)" icon="DocumentCopy">
+                            {{ $t('database.copyConnURL') }}
+                        </el-button>
+                    </div>
+                </template>
+                <el-card class="mini-border-card">
+                    <el-descriptions :column="1">
+                        <el-descriptions-item :label="$t('database.connAddress')">
+                            <el-tooltip
+                                v-if="loadMysqlInfo(true).length > 48"
+                                :content="loadMysqlInfo(true)"
+                                placement="top"
+                            >
+                                {{ loadMysqlInfo(true).substring(0, 48) }}...
+                            </el-tooltip>
+                            <span else>
+                                {{ loadMysqlInfo(true) }}
+                            </span>
+                            <CopyButton :content="loadMysqlInfo(true)" />
+                        </el-descriptions-item>
+                        <el-descriptions-item :label="$t('commons.table.port')">
+                            3306
+                            <CopyButton content="3306" />
+                        </el-descriptions-item>
+                    </el-descriptions>
+                </el-card>
+                <span class="input-help">
+                    {{ $t('database.containerConnHelper') }}
+                </span>
+            </el-form-item>
+            <el-form-item>
+                <template #label>
+                    <div class="flex items-center justify-between">
+                        <span>{{ $t('database.remoteConn') }}</span>
+                        <el-button link @click="copyConnURL(false)" icon="DocumentCopy">
+                            {{ $t('database.copyConnURL') }}
+                        </el-button>
+                    </div>
+                </template>
+                <el-card class="mini-border-card">
+                    <el-descriptions :column="1">
+                        <el-descriptions-item :label="$t('database.connAddress')">
+                            <el-tooltip
+                                v-if="loadMysqlInfo(false).length > 48"
+                                :content="loadMysqlInfo(false)"
+                                placement="top"
+                            >
+                                {{ loadMysqlInfo(false).substring(0, 48) }}...
+                            </el-tooltip>
+                            <span else>
+                                {{ loadMysqlInfo(false) }}
+                            </span>
+                            <CopyButton :content="loadMysqlInfo(false)" />
+                        </el-descriptions-item>
+                        <el-descriptions-item :label="$t('commons.table.port')">
+                            {{ form.port }}
+                            <CopyButton :content="form.port + ''" />
+                        </el-descriptions-item>
+                    </el-descriptions>
+                </el-card>
+                <span v-if="form.from === 'local'" class="input-help">
+                    {{ $t('database.remoteConnHelper2') }}
+                </span>
+            </el-form-item>
+            <el-divider border-style="dashed" />
 
-                    <el-divider border-style="dashed" />
-
-                    <el-form-item :label="$t('database.remoteAccess')" prop="privilege">
-                        <el-switch v-model="form.privilege" @change="onSaveAccess" />
-                        <span class="input-help">{{ $t('database.remoteConnHelper') }}</span>
-                    </el-form-item>
-                    <el-form-item :label="$t('database.rootPassword')" :rules="Rules.paramComplexity" prop="password">
-                        <el-input type="password" show-password clearable v-model="form.password">
-                            <template #append>
-                                <el-button-group>
-                                    <CopyButton :content="form.password" />
-                                    <el-button @click="random">
-                                        {{ $t('commons.button.random') }}
-                                    </el-button>
-                                </el-button-group>
-                            </template>
-                        </el-input>
-                    </el-form-item>
-                </el-col>
-            </el-row>
-            <el-row type="flex" justify="center" v-if="form.from !== 'local'">
-                <el-col :span="22">
-                    <el-form-item :label="$t('database.remoteConn')">
-                        <el-tooltip
-                            v-if="loadConnInfo(false).length > 48"
-                            :content="loadConnInfo(false)"
-                            placement="top"
-                        >
-                            <el-tag>{{ loadConnInfo(false).substring(0, 48) }}...</el-tag>
-                        </el-tooltip>
-                        <el-tag v-else>{{ loadConnInfo(false) }}</el-tag>
-                        <CopyButton :content="form.remoteIP + ':' + form.port" type="icon" />
-                    </el-form-item>
-                    <el-form-item :label="$t('commons.login.username')">
-                        <el-tag>{{ form.username }}</el-tag>
-                        <CopyButton :content="form.username" type="icon" />
-                    </el-form-item>
-                    <el-form-item :label="$t('commons.login.password')">
-                        <el-tag>{{ form.password }}</el-tag>
-                        <CopyButton :content="form.password" type="icon" />
-                    </el-form-item>
-                </el-col>
-            </el-row>
+            <div v-if="form.from === 'local'">
+                <el-form-item :label="$t('database.remoteAccess')" prop="privilege">
+                    <el-switch
+                        v-permission
+                        v-model="form.privilege"
+                        :disabled="form.status !== 'Running'"
+                        @change="onSaveAccess"
+                    />
+                    <span class="input-help">{{ $t('database.remoteConnHelper') }}</span>
+                </el-form-item>
+                <el-form-item :label="$t('database.rootPassword')" prop="password">
+                    <el-input
+                        style="width: calc(100% - 205px)"
+                        type="password"
+                        show-password
+                        clearable
+                        v-model="form.password"
+                    />
+                    <el-button-group>
+                        <CopyButton class="copy_button" :isIcon="false" :content="form.password" />
+                        <el-button @click="random">
+                            {{ $t('commons.button.random') }}
+                        </el-button>
+                    </el-button-group>
+                    <span class="input-help">{{ $t('commons.rule.illegalChar') }}</span>
+                </el-form-item>
+            </div>
+            <div v-if="form.from !== 'local'">
+                <el-form-item :label="$t('commons.login.username')">
+                    <el-tag>{{ form.username }}</el-tag>
+                    <CopyButton :content="form.username" />
+                </el-form-item>
+                <el-form-item :label="$t('commons.login.password')">
+                    <el-tag>{{ form.password }}</el-tag>
+                    <CopyButton :content="form.password" />
+                </el-form-item>
+            </div>
         </el-form>
-
-        <ConfirmDialog ref="confirmDialogRef" @confirm="onSubmit" @cancel="loadPassword"></ConfirmDialog>
-        <ConfirmDialog ref="confirmAccessDialogRef" @confirm="onSubmitAccess" @cancel="loadAccess"></ConfirmDialog>
-
         <template #footer>
             <span class="dialog-footer">
                 <el-button :disabled="loading" @click="dialogVisible = false">
                     {{ $t('commons.button.cancel') }}
                 </el-button>
-                <el-button :disabled="loading" type="primary" @click="onSave(formRef)">
+                <el-button
+                    v-permission
+                    :disabled="loading || form.status !== 'Running'"
+                    type="primary"
+                    @click="onSave(formRef)"
+                >
                     {{ $t('commons.button.confirm') }}
                 </el-button>
             </span>
         </template>
-    </el-drawer>
+    </DrawerPro>
+    <TaskLog ref="passwordTaskRef" />
 </template>
 
 <script lang="ts" setup>
@@ -91,20 +134,26 @@ import { Rules } from '@/global/form-rules';
 import i18n from '@/lang';
 import { ElForm } from 'element-plus';
 import { getDatabase, loadRemoteAccess, updateMysqlAccess, updateMysqlPassword } from '@/api/modules/database';
-import ConfirmDialog from '@/components/confirm-dialog/index.vue';
-import { GetAppConnInfo } from '@/api/modules/app';
-import DrawerHeader from '@/components/drawer-header/index.vue';
+import { getAppConnInfo } from '@/api/modules/app';
+import TaskLog from '@/components/log/task/index.vue';
 import { MsgSuccess } from '@/utils/message';
-import { getRandomStr } from '@/utils/util';
-import { getSettingInfo } from '@/api/modules/setting';
+import { getRandomStr } from '@/utils/id';
+import { copyText } from '@/utils/clipboard';
+import { getAgentSettingInfo } from '@/api/modules/setting';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+const { currentNodeAddr } = useGlobalStore();
 
 const loading = ref(false);
+const passwordTaskRef = ref<InstanceType<typeof TaskLog>>();
 
 const dialogVisible = ref(false);
 const form = reactive({
+    status: '',
     systemIP: '',
     password: '',
     serviceName: '',
+    containerName: '',
+    oldPrivilege: false,
     privilege: false,
     port: 0,
 
@@ -114,9 +163,9 @@ const form = reactive({
     username: '',
     remoteIP: '',
 });
-
-const confirmDialogRef = ref();
-const confirmAccessDialogRef = ref();
+const rules = reactive({
+    password: [Rules.requiredInput, Rules.databasePassword],
+});
 
 type FormInstance = InstanceType<typeof ElForm>;
 const formRef = ref<FormInstance>();
@@ -137,11 +186,21 @@ const acceptParams = (param: DialogProps): void => {
     dialogVisible.value = true;
 };
 
-function loadConnInfo(isLocal: boolean) {
-    let ip = isLocal ? form.systemIP : form.remoteIP;
-    let info = ip + ':' + form.port;
-    return info;
+function loadMysqlInfo(isContainer: boolean) {
+    if (isContainer) {
+        return form.from === 'local' ? form.containerName : form.systemIP;
+    } else {
+        return form.from === 'local' ? form.systemIP : form.remoteIP;
+    }
 }
+
+const copyConnURL = (isContainer: boolean) => {
+    const host = loadMysqlInfo(isContainer);
+    const port = isContainer && form.from === 'local' ? 3306 : form.port;
+    const user = form.from === 'local' ? 'root' : form.username;
+    const encodedPassword = encodeURIComponent(form.password);
+    copyText(`mysql://${user}:${encodedPassword}@${host}:${port}`);
+};
 
 const random = async () => {
     form.password = getRandomStr(16);
@@ -155,20 +214,23 @@ const loadAccess = async () => {
     if (form.from === 'local') {
         const res = await loadRemoteAccess(form.type, form.database);
         form.privilege = res.data;
+        form.oldPrivilege = res.data;
     }
 };
 
 const loadSystemIP = async () => {
-    const res = await getSettingInfo();
-    form.systemIP = res.data.systemIP || i18n.global.t('database.localIP');
+    const res = await getAgentSettingInfo();
+    form.systemIP = res.data.systemIP || currentNodeAddr.value || i18n.global.t('database.localIP');
 };
 
 const loadPassword = async () => {
     if (form.from === 'local') {
-        const res = await GetAppConnInfo(form.type, form.database);
+        const res = await getAppConnInfo(form.type, form.database);
+        form.status = res.data.status;
         form.password = res.data.password || '';
         form.port = res.data.port || 3306;
         form.serviceName = res.data.serviceName || '';
+        form.containerName = res.data.containerName || '';
         loadSystemIP();
         return;
     }
@@ -180,69 +242,93 @@ const loadPassword = async () => {
     form.remoteIP = res.data.address;
 };
 
-const onSubmit = async () => {
-    let param = {
-        id: 0,
-        from: form.from,
-        type: form.type,
-        database: form.database,
-        value: form.password,
-    };
-    loading.value = true;
-    await updateMysqlPassword(param)
-        .then(() => {
-            loading.value = false;
-            MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-            dialogVisible.value = false;
-        })
-        .catch(() => {
-            loading.value = false;
-        });
-};
-
 const onSave = async (formEl: FormInstance | undefined) => {
     if (!formEl) return;
     formEl.validate(async (valid) => {
         if (!valid) return;
-        let params = {
-            header: i18n.global.t('database.confChange'),
-            operationInfo: i18n.global.t('database.restartNowHelper'),
-            submitInputInfo: i18n.global.t('database.restartNow'),
-        };
-        confirmDialogRef.value!.acceptParams(params);
+        ElMessageBox.confirm(
+            i18n.global.t('database.changeConnHelper', [i18n.global.t('commons.login.password')]),
+            i18n.global.t('commons.msg.infoTitle'),
+            {
+                confirmButtonText: i18n.global.t('commons.button.confirm'),
+                cancelButtonText: i18n.global.t('commons.button.cancel'),
+            },
+        ).then(async () => {
+            let param = {
+                id: 0,
+                from: form.from,
+                type: form.type,
+                database: form.database,
+                value: form.password,
+            };
+            loading.value = true;
+            await updateMysqlPassword(param)
+                .then((response) => {
+                    loading.value = false;
+                    dialogVisible.value = false;
+                    if (response?.data?.taskID) {
+                        form.password = '';
+                        MsgSuccess(i18n.global.t('xpack.cluster.passwordTaskSubmitted'));
+                        passwordTaskRef.value?.openWithTaskID(response.data.taskID, true, 'local');
+                        return;
+                    }
+                    MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+                })
+                .catch(() => {
+                    loading.value = false;
+                });
+        });
     });
 };
 
-const onSubmitAccess = async () => {
-    let param = {
-        id: 0,
-        from: form.from,
-        type: form.type,
-        database: form.database,
-        value: form.privilege ? '%' : 'localhost',
-    };
-    loading.value = true;
-    await updateMysqlAccess(param)
-        .then(() => {
-            loading.value = false;
-            MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-            dialogVisible.value = false;
+const onSaveAccess = async () => {
+    ElMessageBox.confirm(
+        i18n.global.t('database.changeConnHelper', [i18n.global.t('database.remoteAccess')]),
+        i18n.global.t('commons.msg.infoTitle'),
+        {
+            confirmButtonText: i18n.global.t('commons.button.confirm'),
+            cancelButtonText: i18n.global.t('commons.button.cancel'),
+        },
+    )
+        .then(async () => {
+            let param = {
+                id: 0,
+                from: form.from,
+                type: form.type,
+                database: form.database,
+                value: form.privilege ? '%' : 'localhost',
+            };
+            loading.value = true;
+            await updateMysqlAccess(param)
+                .then(() => {
+                    loading.value = false;
+                    MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+                    dialogVisible.value = false;
+                })
+                .catch(() => {
+                    loading.value = false;
+                });
         })
         .catch(() => {
-            loading.value = false;
+            form.privilege = form.oldPrivilege;
         });
-};
-
-const onSaveAccess = () => {
-    let params = {
-        header: i18n.global.t('database.confChange'),
-        operationInfo: i18n.global.t('database.restartNowHelper'),
-        submitInputInfo: i18n.global.t('database.restartNow'),
-    };
-    confirmAccessDialogRef.value!.acceptParams(params);
 };
 
 defineExpose({
     acceptParams,
 });
 </script>
+
+<style lang="scss" scoped>
+.copy_button {
+    border-radius: 0px;
+    border-left-width: 0px;
+}
+:deep(.el-input__wrapper) {
+    border-top-right-radius: 0px;
+    border-bottom-right-radius: 0px;
+}
+:deep(.el-form-item__label) {
+    width: 100%;
+}
+</style>

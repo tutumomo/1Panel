@@ -2,10 +2,13 @@
     <div :id="id" ref="PieChartRef" :style="{ height: height, width: width }" />
 </template>
 <script lang="ts" setup>
-import { onMounted, nextTick, watch, onBeforeUnmount } from 'vue';
-import * as echarts from 'echarts';
-import { GlobalStore } from '@/store';
-const globalStore = GlobalStore();
+import { onMounted, nextTick, watch, onBeforeUnmount, ref } from 'vue';
+import echarts from '@/utils/echarts';
+const PieChartRef = ref<HTMLElement>();
+let themeObserver: MutationObserver | undefined;
+let resizeObserver: ResizeObserver | undefined;
+let resizeFrame: number | undefined;
+
 const props = defineProps({
     id: {
         type: String,
@@ -22,16 +25,50 @@ const props = defineProps({
     option: {
         type: Object,
         required: true,
-    }, // option: { title , data }
+    },
 });
+function changeChartSize() {
+    if (resizeFrame !== undefined) {
+        return;
+    }
+    resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = undefined;
+        resizeChart();
+    });
+}
+
+function resizeChart() {
+    if (!PieChartRef.value) {
+        return;
+    }
+    echarts.getInstanceByDom(PieChartRef.value)?.resize();
+}
+function getThemeColors() {
+    // Match the applied page theme, including while settings are still loading.
+    const isDarkTheme = document.documentElement.classList.contains('dark');
+    const style = getComputedStyle(document.documentElement);
+    return {
+        primaryLight2: style.getPropertyValue('--panel-color-primary-light-3').trim() || '#4c8ef1',
+        primaryLight1: style.getPropertyValue('--panel-color-primary').trim() || '#005eeb',
+        pieBgColor: isDarkTheme ? '#434552' : '#ffffff',
+        textColor: isDarkTheme ? '#ffffff' : '#0f0f0f',
+        subtextColor: isDarkTheme ? '#BBBFC4' : '#646A73',
+        shadowColor: isDarkTheme ? '#16191D' : 'rgba(0, 94, 235, 0.1)',
+        backgroundStyleColor: isDarkTheme ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 94, 235, 0.05)',
+    };
+}
 
 function initChart() {
-    let myChart = echarts?.getInstanceByDom(document.getElementById(props.id) as HTMLElement);
-    if (myChart === null || myChart === undefined) {
-        myChart = echarts.init(document.getElementById(props.id) as HTMLElement);
+    if (!PieChartRef.value) {
+        return;
     }
-    const theme = globalStore.$state.themeConfig.theme || 'light';
+    let myChart = echarts?.getInstanceByDom(PieChartRef.value);
+    if (myChart === null || myChart === undefined) {
+        myChart = echarts.init(PieChartRef.value);
+    }
     let percentText = String(props.option.data).split('.');
+    const { primaryLight2, primaryLight1, pieBgColor, textColor, subtextColor, shadowColor, backgroundStyleColor } =
+        getThemeColors();
     const option = {
         title: [
             {
@@ -47,16 +84,15 @@ function initChart() {
                         },
                     },
 
-                    color: theme === 'dark' ? '#ffffff' : '#0f0f0f',
+                    color: textColor,
                     lineHeight: 25,
-                    // fontSize: 20,
                     fontWeight: 500,
                 },
                 left: '49%',
                 top: '32%',
                 subtext: props.option.title,
                 subtextStyle: {
-                    color: theme === 'dark' ? '#BBBFC4' : '#646A73',
+                    color: subtextColor,
                     fontSize: 13,
                 },
                 textAlign: 'center',
@@ -91,17 +127,17 @@ function initChart() {
                 showBackground: true,
                 coordinateSystem: 'polar',
                 backgroundStyle: {
-                    color: theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 94, 235, 0.05)',
+                    color: backgroundStyleColor,
                 },
                 color: [
                     new echarts.graphic.LinearGradient(0, 1, 0, 0, [
                         {
                             offset: 0,
-                            color: 'rgba(81, 192, 255, .1)',
+                            color: primaryLight2,
                         },
                         {
                             offset: 1,
-                            color: '#4261F6',
+                            color: primaryLight1,
                         },
                     ]),
                 ],
@@ -117,12 +153,12 @@ function initChart() {
                 label: {
                     show: false,
                 },
-                color: theme === 'dark' ? '#16191D' : '#fff',
+                color: pieBgColor,
                 data: [
                     {
                         value: 0,
                         itemStyle: {
-                            shadowColor: theme === 'dark' ? '#16191D' : 'rgba(0, 94, 235, 0.1)',
+                            shadowColor: shadowColor,
                             shadowBlur: 5,
                         },
                     },
@@ -132,10 +168,6 @@ function initChart() {
     };
     // 渲染数据
     myChart.setOption(option, true);
-}
-
-function changeChartSize() {
-    echarts.getInstanceByDom(document.getElementById(props.id) as HTMLElement)?.resize();
 }
 
 watch(
@@ -149,16 +181,37 @@ watch(
     },
 );
 
+function handleThemeChange() {
+    nextTick(() => initChart());
+}
+
 onMounted(() => {
     nextTick(() => {
+        themeObserver = new MutationObserver(handleThemeChange);
+        themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class', 'style'],
+        });
         initChart();
         window.addEventListener('resize', changeChartSize);
+        if (PieChartRef.value) {
+            resizeObserver = new ResizeObserver(changeChartSize);
+            resizeObserver.observe(PieChartRef.value);
+        }
     });
 });
 
 onBeforeUnmount(() => {
-    echarts.getInstanceByDom(document.getElementById(props.id) as HTMLElement).dispose();
+    if (resizeFrame !== undefined) {
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = undefined;
+    }
+    if (PieChartRef.value) {
+        echarts.getInstanceByDom(PieChartRef.value)?.dispose();
+    }
     window.removeEventListener('resize', changeChartSize);
+    themeObserver?.disconnect();
+    resizeObserver?.disconnect();
 });
 </script>
 <style lang="scss" scoped></style>

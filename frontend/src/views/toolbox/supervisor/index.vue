@@ -3,7 +3,17 @@
         <el-card v-if="showStopped" class="mask-prompt">
             <span>{{ $t('tool.supervisor.notStartWarn') }}</span>
         </el-card>
-        <LayoutContent :title="$t('tool.supervisor.list')" v-loading="loading">
+        <LayoutContent :title="$t('tool.supervisor.list', 2)" v-loading="loading">
+            <template #prompt>
+                <el-alert type="info" :closable="false">
+                    <template #title>
+                        {{ $t('toolbox.common.toolboxHelper') }}
+                        <el-link class="ml-1 text-xs" @click="toDoc()" type="primary">
+                            {{ $t('commons.button.helpDoc') }}
+                        </el-link>
+                    </template>
+                </el-alert>
+            </template>
             <template #app>
                 <SuperVisorStatus
                     @setting="setting"
@@ -12,13 +22,16 @@
                     v-model:mask-show="maskShow"
                 />
             </template>
-            <template v-if="showTable" #toolbar>
-                <el-button type="primary" @click="openCreate">
-                    {{ $t('commons.button.create') + $t('tool.supervisor.list') }}
+            <template v-if="showTable" #leftToolBar>
+                <el-button v-permission v-node-admin type="primary" @click="openCreate" :disabled="showStopped">
+                    {{ $t('commons.button.create') }}
                 </el-button>
             </template>
+            <template v-if="showTable" #rightToolBar>
+                <TableRefresh @search="search()" />
+            </template>
             <template #main v-if="showTable">
-                <ComplexTable :data="data" :class="{ mask: !supervisorStatus.isRunning }">
+                <ComplexTable :data="data" :class="{ mask: !supervisorStatus.isRunning }" v-loading="dataLoading">
                     <el-table-column
                         :label="$t('commons.table.name')"
                         fix
@@ -39,7 +52,13 @@
                         min-width="100px"
                         fix
                         show-overflow-tooltip
-                    ></el-table-column>
+                    >
+                        <template #default="{ row }">
+                            <el-button link type="primary" @click="routerToFileWithPath(row.dir)">
+                                {{ row.dir }}
+                            </el-button>
+                        </template>
+                    </el-table-column>
                     <el-table-column
                         :label="$t('tool.supervisor.user')"
                         prop="user"
@@ -54,33 +73,27 @@
                     <el-table-column :label="$t('tool.supervisor.manage')" min-width="80px">
                         <template #default="{ row }">
                             <div v-if="row.status && row.status.length > 0 && row.hasLoad">
-                                <el-button
+                                <Status
+                                    v-permission
+                                    v-node-admin
                                     v-if="checkStatus(row.status) === 'RUNNING'"
-                                    link
-                                    type="success"
-                                    :icon="VideoPlay"
+                                    status="running"
                                     @click="operate('stop', row.name)"
-                                >
-                                    {{ $t('commons.status.running') }}
-                                </el-button>
-                                <el-button
+                                />
+                                <Status
+                                    v-permission
+                                    v-node-admin
                                     v-else-if="checkStatus(row.status) === 'WARNING'"
-                                    link
-                                    type="warning"
-                                    :icon="RefreshRight"
+                                    status="unhealthy"
                                     @click="operate('restart', row.name)"
-                                >
-                                    {{ $t('commons.status.unhealthy') }}
-                                </el-button>
-                                <el-button
+                                />
+                                <Status
                                     v-else
-                                    link
-                                    type="danger"
-                                    :icon="VideoPause"
+                                    v-permission
+                                    v-node-admin
+                                    status="stopped"
                                     @click="operate('start', row.name)"
-                                >
-                                    {{ $t('commons.status.stopped') }}
-                                </el-button>
+                                />
                             </div>
                             <div v-if="!row.hasLoad">
                                 <el-button link loading></el-button>
@@ -90,7 +103,7 @@
                     <el-table-column :label="$t('commons.table.status')" min-width="60px">
                         <template #default="{ row }">
                             <div v-if="row.hasLoad">
-                                <el-popover placement="bottom" :width="600" trigger="hover">
+                                <el-popover placement="bottom" :width="700" trigger="hover">
                                     <template #reference>
                                         <el-button type="primary" link v-if="row.status.length > 1">
                                             {{ $t('website.check') }}
@@ -99,11 +112,10 @@
                                             <span>{{ $t('tool.supervisor.' + row.status[0].status) }}</span>
                                         </el-button>
                                     </template>
-                                    <el-table :data="row.status">
+                                    <el-table :data="row.status" :tooltip-options="TABLE_OVERFLOW_TOOLTIP_OPTIONS">
                                         <el-table-column
                                             property="name"
                                             :label="$t('commons.table.name')"
-                                            fix
                                             show-overflow-tooltip
                                         />
                                         <el-table-column
@@ -111,7 +123,18 @@
                                             :label="$t('tool.supervisor.statusCode')"
                                             width="100px"
                                         />
-                                        <el-table-column property="PID" label="PID" width="100px" />
+                                        <el-table-column property="PID" label="PID" width="120px">
+                                            <template #default="scope">
+                                                <el-button
+                                                    link
+                                                    type="primary"
+                                                    v-if="scope.row.PID != ''"
+                                                    @click="processDetailRef.acceptParams(scope.row.PID)"
+                                                >
+                                                    {{ scope.row.PID }}
+                                                </el-button>
+                                            </template>
+                                        </el-table-column>
                                         <el-table-column
                                             property="uptime"
                                             :label="$t('tool.supervisor.uptime')"
@@ -119,8 +142,7 @@
                                         />
                                         <el-table-column
                                             property="msg"
-                                            :label="$t('tool.supervisor.msg')"
-                                            fix
+                                            :label="$t('commons.table.message')"
                                             show-overflow-tooltip
                                         />
                                     </el-table>
@@ -135,7 +157,7 @@
                         :ellipsis="6"
                         :buttons="buttons"
                         :label="$t('commons.table.operate')"
-                        :fixed="mobile ? false : 'right'"
+                        :fixed="isMobile ? false : 'right'"
                         width="280px"
                         fix
                     />
@@ -145,28 +167,37 @@
         </LayoutContent>
         <Create ref="createRef" @close="search"></Create>
         <File ref="fileRef" @search="search"></File>
+        <Log ref="logRef" @close="search" />
+        <ProcessDetail ref="processDetailRef" />
     </div>
 </template>
 
 <script setup lang="ts">
+import { TABLE_OVERFLOW_TOOLTIP_OPTIONS } from '@/components/table/shared';
+import Log from './log/index.vue';
+
 import SuperVisorStatus from './status/index.vue';
-import { ref } from '@vue/runtime-core';
+import { ref } from 'vue';
 import ConfigSuperVisor from './config/index.vue';
 import { computed, onMounted } from 'vue';
 import Create from './create/index.vue';
 import File from './file/index.vue';
-import { GetSupervisorProcess, OperateSupervisorProcess } from '@/api/modules/host-tool';
-import { GlobalStore } from '@/store';
+import ProcessDetail from '@/views/host/process/process/detail/index.vue';
+import { getSupervisorProcess, operateSupervisorProcess } from '@/api/modules/host-tool';
+import { useGlobalStore } from '@/composables/useGlobalStore';
 import i18n from '@/lang';
 import { HostTool } from '@/api/interface/host-tool';
 import { MsgSuccess } from '@/utils/message';
-import { VideoPlay, VideoPause, RefreshRight } from '@element-plus/icons-vue';
-const globalStore = GlobalStore();
+import { routerToFileWithPath } from '@/utils/router';
+
+const { docsUrl, isMobile } = useGlobalStore();
 
 const loading = ref(false);
 const setSuperVisor = ref(false);
 const createRef = ref();
 const fileRef = ref();
+const logRef = ref();
+const processDetailRef = ref();
 const data = ref();
 const maskShow = ref(true);
 const supervisorStatus = ref({
@@ -175,6 +206,7 @@ const supervisorStatus = ref({
     isRunning: false,
     init: true,
 });
+const dataLoading = ref(false);
 
 const setting = () => {
     setSuperVisor.value = true;
@@ -213,10 +245,11 @@ const search = async () => {
     if (!supervisorStatus.value.isExist) {
         return;
     }
-    loading.value = true;
+
     let needLoadStatus = false;
+    dataLoading.value = true;
     try {
-        const res = await GetSupervisorProcess();
+        const res = await getSupervisorProcess();
         data.value = res.data;
         for (const process of data.value) {
             if (process.status && process.status.length > 0) {
@@ -229,14 +262,16 @@ const search = async () => {
         if (supervisorStatus.value.isRunning && needLoadStatus) {
             setTimeout(loadStatus, 1000);
         }
-    } catch (error) {}
-    loading.value = false;
+    } catch (error) {
+    } finally {
+        dataLoading.value = false;
+    }
 };
 
 const loadStatus = async () => {
     let needLoadStatus = false;
     try {
-        const res = await GetSupervisorProcess();
+        const res = await getSupervisorProcess();
         const stats = res.data || [];
         for (const process of data.value) {
             for (const item of stats) {
@@ -256,17 +291,16 @@ const loadStatus = async () => {
     } catch (error) {}
 };
 
-const mobile = computed(() => {
-    return globalStore.isMobile();
-});
-
 const checkStatus = (status: HostTool.ProcessStatus[]): string => {
     if (!status || status.length === 0) return 'STOPPED';
 
-    const statusCounts = status.reduce((acc, curr) => {
-        acc[curr.status] = (acc[curr.status] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
+    const statusCounts = status.reduce(
+        (acc, curr) => {
+            acc[curr.status] = (acc[curr.status] || 0) + 1;
+            return acc;
+        },
+        {} as Record<string, number>,
+    );
 
     if (statusCounts['STARTING']) return 'STARTING';
     if (statusCounts['RUNNING'] === status.length) return 'RUNNING';
@@ -277,8 +311,8 @@ const checkStatus = (status: HostTool.ProcessStatus[]): string => {
 const operate = async (operation: string, name: string) => {
     try {
         ElMessageBox.confirm(
-            i18n.global.t('tool.supervisor.operatorHelper', [name, i18n.global.t('app.' + operation)]),
-            i18n.global.t('app.' + operation),
+            i18n.global.t('tool.supervisor.operatorHelper', [name, i18n.global.t('commons.operate.' + operation)]),
+            i18n.global.t('commons.operate.' + operation),
             {
                 confirmButtonText: i18n.global.t('commons.button.confirm'),
                 cancelButtonText: i18n.global.t('commons.button.cancel'),
@@ -287,7 +321,7 @@ const operate = async (operation: string, name: string) => {
         )
             .then(() => {
                 loading.value = true;
-                OperateSupervisorProcess({ operate: operation, name: name })
+                operateSupervisorProcess({ operate: operation, name: name })
                     .then(() => {
                         MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
                         search();
@@ -305,42 +339,58 @@ const getFile = (name: string, file: string) => {
     fileRef.value.acceptParams(name, file, 'get');
 };
 
-const edit = (row: HostTool.SupersivorProcess) => {
+const openLog = (name: string) => {
+    logRef.value.acceptParams(name);
+};
+
+const edit = (row: HostTool.SupervisorProcess) => {
     createRef.value.acceptParams('update', row);
 };
 
 const buttons = [
     {
         label: i18n.global.t('commons.button.edit'),
-        click: function (row: HostTool.SupersivorProcess) {
+        permission: true,
+        nodeAdmin: true,
+        click: function (row: HostTool.SupervisorProcess) {
             edit(row);
         },
     },
     {
-        label: i18n.global.t('website.proxyFile'),
-        click: function (row: HostTool.SupersivorProcess) {
+        label: i18n.global.t('website.sourceFile'),
+        permission: true,
+        nodeAdmin: true,
+        click: function (row: HostTool.SupervisorProcess) {
             getFile(row.name, 'config');
         },
     },
     {
-        label: i18n.global.t('website.log'),
-        click: function (row: HostTool.SupersivorProcess) {
-            getFile(row.name, 'out.log');
+        label: i18n.global.t('commons.button.log'),
+        click: function (row: HostTool.SupervisorProcess) {
+            openLog(row.name);
         },
     },
     {
         label: i18n.global.t('commons.button.restart'),
-        click: function (row: HostTool.SupersivorProcess) {
+        permission: true,
+        nodeAdmin: true,
+        click: function (row: HostTool.SupervisorProcess) {
             operate('restart', row.name);
         },
     },
     {
         label: i18n.global.t('commons.button.delete'),
-        click: function (row: HostTool.SupersivorProcess) {
+        permission: true,
+        nodeAdmin: true,
+        click: function (row: HostTool.SupervisorProcess) {
             operate('delete', row.name);
         },
     },
 ];
+
+const toDoc = () => {
+    window.open(docsUrl.value + '/user_manual/toolbox/supervisor/', '_blank', 'noopener,noreferrer');
+};
 
 onMounted(() => {
     search();

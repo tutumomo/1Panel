@@ -1,48 +1,136 @@
 <template>
-    <div :class="classObj" class="app-wrapper" v-loading="loading" :element-loading-text="loadinText" fullscreen>
+    <div
+        :class="classObj"
+        class="app-wrapper relative"
+        v-loading="loading"
+        :element-loading-text="loadingText"
+        fullscreen
+    >
         <div v-if="classObj.mobile && classObj.openSidebar" class="drawer-bg" @click="handleClickOutside" />
-        <div class="app-sidebar" v-if="!globalStore.isFullScreen">
-            <Sidebar />
+        <el-affix v-if="!classObj.mobile" :offset="classObj.openMenuTabs ? 8 : 15" class="affix">
+            <el-tooltip :content="menuStore.isCollapse ? $t('commons.button.expand') : $t('commons.button.collapse')">
+                <el-button
+                    size="small"
+                    circle
+                    :style="{ 'margin-left': menuStore.isCollapse ? '63px' : '168px', position: 'absolute' }"
+                    :icon="menuStore.isCollapse ? 'ArrowRight' : 'ArrowLeft'"
+                    plain
+                    @click="handleCollapse()"
+                ></el-button>
+            </el-tooltip>
+        </el-affix>
+        <div class="app-sidebar" v-if="!isFullScreen">
+            <Sidebar @menu-click="handleMenuClick" :menu-router="!classObj.openMenuTabs" @open-task="openTask" />
         </div>
 
-        <div class="main-container">
+        <el-watermark
+            v-if="isXpackOrEE && watermarkShow && watermark"
+            :content="loadContent()"
+            :font="{
+                fontSize: watermark.fontSize,
+                color: isDarkTheme ? watermark.darkColor : watermark.lightColor,
+                textBaseline: 'top',
+            }"
+            :rotate="watermark.rotate"
+            :gap="[watermark.gap, watermark.gap]"
+        >
+            <div class="main-container">
+                <mobile-header v-if="classObj.mobile" />
+                <Tabs v-if="classObj.openMenuTabs" />
+                <app-main :keep-alive="classObj.openMenuTabs ? tabsStore.keepAliveTabs : null" class="app-main" />
+                <Footer class="app-footer" v-if="!isFullScreen" />
+            </div>
+        </el-watermark>
+        <div class="main-container" v-else>
             <mobile-header v-if="classObj.mobile" />
-            <app-main class="app-main" />
-
-            <Footer class="app-footer" v-if="!globalStore.isFullScreen" />
+            <Tabs v-if="classObj.openMenuTabs" />
+            <app-main :keep-alive="classObj.openMenuTabs ? tabsStore.keepAliveTabs : null" class="app-main" />
+            <Footer class="app-footer" v-if="!isFullScreen" />
         </div>
+        <TaskList ref="taskListRef" />
+        <TerminalHost />
+        <TerminalDock />
     </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, computed, ref, watch, onBeforeUnmount } from 'vue';
-import { Sidebar, Footer, AppMain, MobileHeader } from './components';
+import { prunePanelCache } from '@/utils/panel-cache';
+import { onMounted, computed, ref, watch, onBeforeUnmount, provide } from 'vue';
+import { Sidebar, Footer, AppMain, MobileHeader, Tabs } from './components';
+import TerminalHost from '@/components/terminal/host.vue';
+import TerminalDock from '@/components/terminal/dock/index.vue';
 import useResize from './hooks/useResize';
-import { GlobalStore } from '@/store';
-import { MenuStore } from '@/store/modules/menu';
-import { DeviceType } from '@/enums/app';
-import { useI18n } from 'vue-i18n';
-import { useTheme } from '@/hooks/use-theme';
-import { getSettingInfo, getSystemAvailable } from '@/api/modules/setting';
+import { MenuStore, TabsStore } from '@/store';
+import { getSystemAvailable } from '@/api/modules/setting';
+import { openMenu } from '@/utils/router';
+import { loadMasterProductProFromDB, loadProductProFromDB, masterLicenseCheckKey } from '@/utils/xpack';
+import { useTheme } from '@/global/use-theme';
+import TaskList from '@/components/task-list/index.vue';
+import i18n from '@/lang';
+import { useGlobalStore } from '@/composables/useGlobalStore';
+
+const {
+    globalStore,
+    currentNode,
+    currentNodeAddr,
+    entrance,
+    isDarkTheme,
+    isFullScreen,
+    isLoading,
+    isMobile,
+    isXpackOrEE,
+    loadingText: globalLoadingText,
+    openMenuTabs,
+    watermark,
+    watermarkShow,
+} = useGlobalStore();
+const { switchTheme } = useTheme();
+
+let masterLicenseVerified = false;
+let masterLicenseCheck: Promise<void> | undefined;
+const checkMasterLicense = () => {
+    const licensed = globalStore.isEnterprise ? globalStore.isEE : globalStore.isMasterProductPro;
+    if (masterLicenseVerified && licensed) return Promise.resolve();
+    masterLicenseCheck ??= loadMasterProductProFromDB({ requireStatus: true })
+        .then(() => {
+            masterLicenseVerified = true;
+        })
+        .finally(() => {
+            masterLicenseCheck = undefined;
+        });
+    return masterLicenseCheck;
+};
+provide(masterLicenseCheckKey, checkMasterLicense);
+void checkMasterLicense().catch(() => undefined);
+
 useResize();
 
+const taskListRef = ref();
+const openTask = () => {
+    taskListRef.value.acceptParams();
+    if (isMobile.value) {
+        menuStore.setCollapse();
+    }
+};
 const menuStore = MenuStore();
-const globalStore = GlobalStore();
 
-const i18n = useI18n();
+const tabsStore = TabsStore();
+
 const loading = ref(false);
-const loadinText = ref();
-const themeConfig = computed(() => globalStore.themeConfig);
-const { switchDark } = useTheme();
+const loadingText = computed(() =>
+    globalLoadingText.value ? i18n.global.t(`commons.loadingText.${globalLoadingText.value}`) : '',
+);
 
 let timer: NodeJS.Timer | null = null;
+let cacheCleanupTimer: ReturnType<typeof setInterval> | undefined;
 
 const classObj = computed(() => {
     return {
-        fullScreen: globalStore.isFullScreen,
+        fullScreen: isFullScreen.value,
         hideSidebar: menuStore.isCollapse,
         openSidebar: !menuStore.isCollapse,
-        mobile: globalStore.device === DeviceType.Mobile,
+        mobile: isMobile.value,
+        openMenuTabs: openMenuTabs.value,
         withoutAnimation: menuStore.withoutAnimation,
     };
 });
@@ -50,53 +138,62 @@ const handleClickOutside = () => {
     menuStore.closeSidebar(false);
 };
 
+const handleCollapse = () => {
+    menuStore.setCollapse();
+};
+
+const loadContent = () => {
+    if (!watermark.value) {
+        return '';
+    }
+
+    let itemName = watermark.value.content.replaceAll(
+        '${nodeName}',
+        currentNode.value === 'local' ? globalStore.getMasterAlias() : currentNode.value,
+    );
+    itemName = itemName.replaceAll('${nodeAddr}', currentNodeAddr.value || '127.0.0.1');
+    return itemName;
+};
+
 watch(
-    () => globalStore.isLoading,
+    () => isLoading.value,
     () => {
-        if (globalStore.isLoading) {
+        if (isLoading.value) {
             loadStatus();
         } else {
-            loading.value = globalStore.isLoading;
+            loading.value = isLoading.value;
         }
     },
 );
-
-const loadDataFromDB = async () => {
-    const res = await getSettingInfo();
-    document.title = res.data.panelName;
-    i18n.locale.value = res.data.language;
-    i18n.warnHtmlMessage = false;
-    globalStore.entrance = res.data.securityEntrance;
-    globalStore.updateLanguage(res.data.language);
-    globalStore.setThemeConfig({ ...themeConfig.value, theme: res.data.theme });
-    globalStore.setThemeConfig({ ...themeConfig.value, panelName: res.data.panelName });
-    switchDark();
+const handleMenuClick = async (path) => {
+    await openMenu(path);
 };
 
-const updateDarkMode = async (event: MediaQueryListEvent) => {
-    const res = await getSettingInfo();
-    if (res.data.theme !== 'auto') {
-        return;
+const toLogin = () => {
+    let baseUrl = window.location.origin;
+    let newUrl = '';
+    if (entrance.value) {
+        newUrl = baseUrl + '/' + entrance.value;
+    } else {
+        newUrl = baseUrl + '/login';
     }
-    globalStore.setThemeConfig({ ...themeConfig.value, theme: event.matches ? 'dark' : 'light' });
-    switchDark();
+    window.open(newUrl, '_self');
 };
 
 const loadStatus = async () => {
-    loading.value = globalStore.isLoading;
-    loadinText.value = globalStore.loadingText;
+    loading.value = isLoading.value;
     if (loading.value) {
         timer = setInterval(async () => {
             await getSystemAvailable()
                 .then((res) => {
                     if (res) {
-                        location.reload();
+                        toLogin();
                         clearInterval(Number(timer));
                         timer = null;
                     }
                 })
                 .catch(() => {
-                    location.reload();
+                    toLogin();
                     clearInterval(Number(timer));
                     timer = null;
                 });
@@ -104,21 +201,28 @@ const loadStatus = async () => {
     }
 };
 onBeforeUnmount(() => {
+    clearInterval(cacheCleanupTimer);
     clearInterval(Number(timer));
     timer = null;
 });
 onMounted(() => {
+    cacheCleanupTimer = setInterval(() => prunePanelCache(), 300000);
+    if (openMenuTabs.value && !tabsStore.activeTabPath) {
+        handleMenuClick('/');
+    }
+
     loadStatus();
-    loadDataFromDB();
+    loadProductProFromDB();
+    isFullScreen.value = false;
 
     const mqList = window.matchMedia('(prefers-color-scheme: dark)');
     if (mqList.addEventListener) {
-        mqList.addEventListener('change', (e) => {
-            updateDarkMode(e);
+        mqList.addEventListener('change', () => {
+            switchTheme();
         });
     } else if (mqList.addListener) {
-        mqList.addListener((e) => {
-            updateDarkMode(e);
+        mqList.addListener(() => {
+            switchTheme();
         });
     }
 });
@@ -145,17 +249,22 @@ onMounted(() => {
     flex-direction: column;
     position: relative;
     height: 100vh;
+    height: 100dvh;
+    min-width: 0;
     transition: margin-left 0.3s;
     margin-left: var(--panel-menu-width);
-    background-color: #f4f4f4;
+    background-color: var(--panel-main-bg-color-9);
     overflow-x: hidden;
 }
 .app-main {
-    padding: 20px;
+    padding: 7px 20px;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow: auto;
 }
 .app-sidebar {
+    z-index: 2;
     transition: width 0.3s;
     width: var(--panel-menu-width) !important;
     position: fixed;
@@ -164,6 +273,9 @@ onMounted(() => {
     bottom: 0;
     left: 0;
     overflow: hidden;
+    .affix {
+        z-index: 5;
+    }
 }
 
 .hideSidebar {
@@ -215,6 +327,13 @@ onMounted(() => {
     .main-container,
     .sidebar-container {
         transition: none;
+    }
+}
+
+@media (max-width: 767px) {
+    .app-main {
+        padding-right: 12px;
+        padding-left: 12px;
     }
 }
 </style>
